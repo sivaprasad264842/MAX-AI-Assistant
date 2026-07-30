@@ -1,0 +1,69 @@
+syntax = "proto3";
+
+package max.common;
+
+option java_package = "com.max.proto.common";
+option java_multiple_files = true;
+option csharp_namespace = "MAX.Core.Proto.Common";
+
+enum DeviceType {
+  DEVICE_TYPE_UNKNOWN = 0;
+  DEVICE_TYPE_WINDOWS_DESKTOP = 1;
+  DEVICE_TYPE_WINDOWS_LAPTOP = 2;
+  DEVICE_TYPE_ANDROID_PHONE = 3;
+  DEVICE_TYPE_ANDROID_TABLET = 4;
+  DEVICE_TYPE_IPAD = 5;
+  DEVICE_TYPE_RASPBERRY_PI = 6;
+  DEVICE_TYPE_SMART_TV = 7;
+}
+
+enum ModelTier {
+  MODEL_TIER_FAST = 0;        // Small, fast LLM for instant replies (~300ms)
+  MODEL_TIER_REASONING = 1;   // Large LLM for complex tasks, planning, coding, math
+  MODEL_TIER_VISION = 2;      // Multi-modal model for screen & image processing
+  MODEL_TIER_CODER = 3;       // Specialized coding model
+}
+
+enum ExecutionStatus {
+  STATUS_PENDING = 0;
+  STATUS_ANALYZING = 1;
+  STATUS_AWAITING_CONFIRMATION = 2;
+  STATUS_EXECUTING = 3;
+  STATUS_COMPLETED = 4;
+  STATUS_FAILED = 5;
+  STATUS_CANCELLED = 6;
+}
+
+message DeviceInfo {
+  string device_id = 1;
+  string device_name = 2;
+  DeviceType device_type = 3;
+  string ip_address = 4;
+  bool is_paired = 5;
+  bool is_online = 6;
+  int32 battery_percentage = 7;
+  int64 last_seen_timestamp = 8;
+  string os_version = 9;
+}
+
+message SystemMetrics {
+  float cpu_usage_percent = 1;
+  float gpu_usage_percent = 2;
+  float ram_usage_gb = 3;
+  float ram_total_gb = 4;
+  float vram_usage_gb = 5;
+  float vram_total_gb = 6;
+  float ai_latency_ms = 7;
+  string active_model_name = 8;
+  int32 connected_devices_count = 9;
+  float network_speed_mbps = 10;
+}
+
+message UserContext {
+  string user_id = 1;
+  string user_name = 2;
+  string preferred_language = 3;
+  string active_project = 4;
+  string current_focused_app = 5;
+  string active_device_id = 6;
+}

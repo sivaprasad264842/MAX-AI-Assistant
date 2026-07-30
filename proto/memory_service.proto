@@ -1,0 +1,63 @@
+syntax = "proto3";
+
+package max.memory;
+
+option java_package = "com.max.proto.memory";
+option java_multiple_files = true;
+option csharp_namespace = "MAX.Core.Proto.Memory";
+
+service MemoryService {
+  rpc StoreMemory (StoreMemoryRequest) returns (StoreMemoryResponse);
+  rpc SearchMemory (SearchMemoryRequest) returns (SearchMemoryResponse);
+  rpc DeleteMemory (DeleteMemoryRequest) returns (DeleteMemoryResponse);
+}
+
+enum MemoryCategory {
+  CATEGORY_SHORT_TERM = 0;
+  CATEGORY_LONG_TERM = 1;
+  CATEGORY_WORKING = 2;
+  CATEGORY_SEMANTIC = 3;
+  CATEGORY_TASK = 4;
+}
+
+message MemoryItem {
+  string id = 1;
+  string content = 2;
+  MemoryCategory category = 3;
+  repeated string tags = 4;
+  int64 created_timestamp = 5;
+  int64 last_accessed_timestamp = 6;
+  float relevance_score = 7;
+}
+
+message StoreMemoryRequest {
+  string content = 1;
+  MemoryCategory category = 2;
+  repeated string tags = 3;
+}
+
+message StoreMemoryResponse {
+  string memory_id = 1;
+  bool success = 2;
+  string message = 3;
+}
+
+message SearchMemoryRequest {
+  string query = 1;
+  MemoryCategory category_filter = 2;
+  int32 limit = 3;
+  float min_similarity = 4;
+}
+
+message SearchMemoryResponse {
+  repeated MemoryItem results = 1;
+  int32 total_found = 2;
+}
+
+message DeleteMemoryRequest {
+  string memory_id = 1;
+}
+
+message DeleteMemoryResponse {
+  bool success = 1;
+}

@@ -1,0 +1,8 @@
+d:\MAX\src\backend\src\main\java\com\max\api\controller\OrchestrationController.java
+d:\MAX\src\backend\src\main\java\com\max\application\service\OrchestrationService.java
+d:\MAX\src\backend\src\main\java\com\max\domain\model\ConnectedDeviceEntity.java
+d:\MAX\src\backend\src\main\java\com\max\domain\model\ExecutionPlanDto.java
+d:\MAX\src\backend\src\main\java\com\max\domain\model\MemoryEntity.java
+d:\MAX\src\backend\src\main\java\com\max\domain\repository\ConnectedDeviceRepository.java
+d:\MAX\src\backend\src\main\java\com\max\domain\repository\MemoryRepository.java
+d:\MAX\src\backend\src\main\java\com\max\MaxApplication.java

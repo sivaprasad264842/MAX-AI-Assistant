@@ -1,0 +1,24 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: max-core-gateway
+  datasource:
+    url: jdbc:h2:mem:maxdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driverClassName: org.h2.Driver
+    username: sa
+    password: 
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+
+max:
+  ai-engine:
+    url: http://localhost:8000
+  speech-engine:
+    url: http://localhost:8001
+  device-sync:
+    heartbeat-interval-ms: 5000
