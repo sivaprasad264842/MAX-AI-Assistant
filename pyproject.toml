@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "max-assistant"
+version = "1.0.0"
+description = "MAX - private personal AI assistant"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn[standard]>=0.29",
+  "httpx>=0.27",
+  "python-multipart>=0.0.9",
+  "websockets>=12",
+  "pydantic>=2.6",
+  "pyyaml>=6.0",
+  "python-dotenv>=1.0",
+  "numpy>=1.26",
+  "onnxruntime>=1.17",
+  "faster-whisper>=1.0",
+  "kokoro-onnx>=0.4",
+  "sounddevice>=0.4.6",
+  "psutil>=5.9",
+  "pillow>=10.0",
+  "send2trash>=1.8",
+  "pyperclip>=1.8",
+  "qrcode>=7.4",
+  "pyautogui>=0.9.54; sys_platform == 'win32'",
+  "pycaw>=20230407; sys_platform == 'win32'",
+  "comtypes>=1.2; sys_platform == 'win32'",
+  "screen-brightness-control>=0.20; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.23"]
+wakeword = ["openwakeword>=0.6"]
+
+[project.scripts]
+max = "core.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["core*", "voice*", "llm*", "tools*", "gen*", "memory*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"

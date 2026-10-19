@@ -1,0 +1,23 @@
+# secrets
+.env
+
+# python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+
+# local data never belongs in git (it lives in D:/MAX anyway)
+data/
+logs/
+*.db
+*.part
+
+# editors / os
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

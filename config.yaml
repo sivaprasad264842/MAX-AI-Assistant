@@ -1,0 +1,122 @@
+# MAX configuration. Secrets (API keys) go in .env, never here.
+# Paths may use forward slashes on Windows.
+
+paths:
+  data: D:/MAX                 # chats, memory, media, logs, models all live here
+  comfyui: D:/MAX/ComfyUI      # ComfyUI checkout (has its own .venv)
+  scripts: ./scripts           # allowlisted automation scripts (relative to project root)
+
+server:
+  host: 127.0.0.1              # never 0.0.0.0. Remote devices reach MAX via `tailscale serve` (HTTPS, tailnet only)
+  port: 8765
+
+# "auto" picks a profile from `profiles` using setup/hardware_probe.py logic.
+profile: auto
+
+# Hardware profiles. The first one whose min_vram_gb <= detected VRAM wins (cpu = 0).
+profiles:
+  - name: gpu-12gb
+    min_vram_gb: 11.5
+    llm: qwen3:14b
+    llm_ctx: 16384
+    vision: qwen3-vl:8b-instruct
+    stt: { model: large-v3-turbo, device: cuda, compute_type: int8_float16 }
+    image: sdxl-turbo
+    image_size: 1024
+  - name: gpu-8gb
+    min_vram_gb: 7.5
+    llm: qwen3:8b
+    llm_ctx: 12288
+    vision: qwen3-vl:4b-instruct
+    stt: { model: large-v3-turbo, device: cuda, compute_type: int8_float16 }
+    image: sdxl-turbo
+    image_size: 768
+  - name: gpu-4gb              # GTX 1650 / RTX 3050 laptop class
+    min_vram_gb: 3.5
+    llm: qwen3:4b-instruct
+    llm_ctx: 6144
+    llm_num_gpu: 99            # force every layer onto the GPU (~2.9 GB); auto-retries with default split if VRAM is short
+    vision: qwen3-vl:2b-instruct   # 1.9 GB
+    vision_on_cpu: true            # ~35 s per screen read, but the brain stays on the GPU (swapping costs ~50 s)
+    stt: { model: small, device: cuda, compute_type: int8_float16, cpu_fallback: base }
+    image: dreamshaper-lcm         # 2.1 GB, fits in VRAM; SDXL (7 GB) thrashes RAM/disk on this class of laptop
+    image_size: 512
+  - name: cpu-only
+    min_vram_gb: 0
+    llm: qwen3:1.7b
+    llm_ctx: 4096
+    vision: qwen3-vl:2b-instruct
+    stt: { model: base, device: cpu, compute_type: int8 }
+    image: sd-turbo
+    image_size: 512
+
+llm:
+  ollama_url: http://127.0.0.1:11434
+  fallback_model: qwen3:1.7b   # used if the profile model is missing or fails
+  embed_model: nomic-embed-text
+  keep_alive: 30m
+  temperature: 0.4
+  max_tool_rounds: 6
+  request_timeout_s: 180
+
+# ONLINE mode (free tiers). A provider is used only if its key exists in .env.
+online:
+  policy: smart                # smart = only long / complex requests go online; always = everything
+  providers:
+    - name: gemini
+      base_url: https://generativelanguage.googleapis.com/v1beta/openai
+      key_env: GEMINI_API_KEY
+      model: gemini-flash-latest
+    - name: groq
+      base_url: https://api.groq.com/openai/v1
+      key_env: GROQ_API_KEY
+      model: openai/gpt-oss-120b
+    - name: openrouter
+      base_url: https://openrouter.ai/api/v1
+      key_env: OPENROUTER_API_KEY
+      model: openrouter/free
+
+voice:
+  local_mic: true              # listen on the laptop mic for "Hey Max" when the server runs
+  input_device: null           # null = system default (name substring or index)
+  output_device: null
+  wake_phrases: ["hey max", "hi max", "okay max", "ok max", "hello max"]
+  wake_model: tiny             # small whisper model used only to spot the wake phrase
+  openwakeword_model: null     # path to a trained hey_max.onnx; if set, used instead of whisper spotting
+  language: en                 # null = auto-detect (needed for Hindi/Telugu input)
+  vad_threshold: 0.5
+  end_silence_ms: 500
+  max_utterance_s: 20
+  follow_up_s: 6               # after MAX speaks you can reply without the wake word
+  barge_in_local: wake         # laptop speakers have no echo cancel: interrupt by saying "Hey Max"
+  barge_in_remote: vad         # browsers cancel echo, so any speech interrupts
+  tts_voice: am_michael        # Kokoro voice (am_michael, am_adam, bm_george, af_heart, hf_alpha ...)
+  tts_speed: 1.05
+  tts_model: kokoro-v1.0.onnx  # full precision is faster than int8 on Ryzen CPUs
+
+images:
+  comfy_url: http://127.0.0.1:8188
+  # Classic model management: load the model into RAM once and reuse it between jobs (dynamic VRAM +
+  # mmap re-read the weights from disk every job - ~35 s extra on a hard disk). Add "--lowvram" for
+  # models bigger than VRAM.
+  comfy_args: ["--disable-auto-launch", "--preview-method", "none", "--disable-dynamic-vram", "--disable-mmap"]
+  idle_shutdown_min: 3         # stop ComfyUI after this many idle minutes (frees VRAM/RAM; follow-up edits stay quick)
+  steps: 4
+  open_on_laptop: true         # open finished images on the laptop when asked from the laptop mic
+  models:
+    dreamshaper-lcm: { file: DreamShaper8_LCM.safetensors, cfg: 1.5, sampler: lcm, scheduler: sgm_uniform, steps: 6 }
+    sdxl-turbo: { file: sd_xl_turbo_1.0_fp16.safetensors, cfg: 1.0, sampler: euler_ancestral, scheduler: sgm_uniform }
+    sd-turbo: { file: sd_turbo.safetensors, cfg: 1.0, sampler: euler_ancestral, scheduler: sgm_uniform }
+
+memory:
+  recent_messages: 4           # messages kept word-for-word after a summary
+  summarize_after: 24          # summarize (while you're idle) once this many messages pile up
+  recall_k: 4
+  recall_min_score: 0.55
+  voice_conversation_idle_h: 2 # start a fresh voice conversation after this idle time
+  backup_keep: 14
+
+tools:
+  confirm_timeout_s: 45
+  search_roots: ["~/Desktop", "~/Documents", "~/Downloads", "~/Pictures", "~/Videos", "~/Music", "D:/"]
+  find_time_budget_s: 6
