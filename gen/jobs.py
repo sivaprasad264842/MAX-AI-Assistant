@@ -140,6 +140,7 @@ class JobQueue:
     async def _worker(self) -> None:
         while True:
             job = await self.q.get()
+            self.app.comfy.busy += 1
             try:
                 await self._run(job)
             except asyncio.CancelledError:
@@ -147,6 +148,9 @@ class JobQueue:
             except Exception as e:  # noqa: BLE001 - report every failure to the user
                 log.exception("job %s failed", job.id)
                 job.status, job.error = "error", str(e) or type(e).__name__
+            finally:
+                self.app.comfy.busy -= 1
+                self.app.comfy.touch()
             job.finished = time.time()
             await self.app.hub.broadcast({"type": "job", "job": job.public()})
             if job.status == "done":

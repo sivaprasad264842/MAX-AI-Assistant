@@ -34,6 +34,13 @@ class Comfy:
         self.client_id = uuid.uuid4().hex
         self._start_lock = asyncio.Lock()
         self._info: dict[str, Any] | None = None
+        self.busy = 0  # jobs currently starting/using ComfyUI; the idle watcher never stops it while > 0
+
+    def touch(self) -> None:
+        self.last_used = time.time()
+
+    def idle_expired(self) -> bool:
+        return self.busy == 0 and time.time() - self.last_used > self.idle_s
 
     @property
     def pid_file(self) -> Path:
@@ -74,23 +81,30 @@ class Comfy:
 
     async def ensure_running(self, timeout: float = 180) -> None:
         async with self._start_lock:
+            # Starting counts as use. Without this, a ComfyUI started long after the previous job looked
+            # "idle for hours" to idle_watch(), which stopped it mid-boot (the 'NoneType has no poll' bug).
+            self.touch()
             if await self.alive():
                 return
             if not self.installed():
                 raise ComfyError(f"ComfyUI is not installed at {self.dir}. Run setup\\install.ps1.")
-            if self.proc is None or self.proc.poll() is not None:
+            proc = self.proc
+            if proc is None or proc.poll() is not None:
                 port = urlparse(self.url).port or 8188
                 cmd = [str(self.python), "main.py", "--listen", "127.0.0.1", "--port", str(port), *self.args]
                 self.logs_dir.mkdir(parents=True, exist_ok=True)
                 logf = open(self.logs_dir / "comfyui.log", "ab")  # noqa: SIM115 - owned by the child process
                 log.info("starting ComfyUI: %s", " ".join(cmd))
-                self.proc = subprocess.Popen(cmd, cwd=str(self.dir), stdout=logf, stderr=subprocess.STDOUT,
-                                             creationflags=NO_WINDOW)
-                self.pid_file.write_text(str(self.proc.pid), encoding="utf-8")
+                proc = subprocess.Popen(cmd, cwd=str(self.dir), stdout=logf, stderr=subprocess.STDOUT,
+                                        creationflags=NO_WINDOW)
+                self.proc = proc
+                self.pid_file.write_text(str(proc.pid), encoding="utf-8")
             t0 = time.time()
             while time.time() - t0 < timeout:
-                if self.proc.poll() is not None:
-                    raise ComfyError(f"ComfyUI exited (code {self.proc.returncode}); see logs/comfyui.log")
+                if proc.poll() is not None:
+                    raise ComfyError(f"ComfyUI exited (code {proc.returncode}); see logs/comfyui.log")
+                if self.proc is not proc:
+                    raise ComfyError("ComfyUI was stopped while starting.")
                 if await self.alive():
                     log.info("ComfyUI ready in %.0fs", time.time() - t0)
                     return
@@ -186,7 +200,7 @@ class Comfy:
         """Stop a ComfyUI we started once it has been idle, releasing its VRAM/RAM."""
         while True:
             await asyncio.sleep(30)
-            if self.proc is not None and self.proc.poll() is None and time.time() - self.last_used > self.idle_s:
+            if self.proc is not None and self.proc.poll() is None and self.idle_expired():
                 log.info("stopping idle ComfyUI")
                 self.stop()
 
