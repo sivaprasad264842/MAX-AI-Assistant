@@ -55,6 +55,11 @@ class ImageBody(BaseModel):
     enhance: bool | None = None
 
 
+class EnhanceBody(BaseModel):
+    prompt: str
+    preset: str = "fast"
+
+
 class VariationBody(BaseModel):
     provider: str = "auto"
     prompt: str = ""
@@ -206,6 +211,20 @@ def create_app(app: Max) -> FastAPI:
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
         return job.public()
+
+    @api.post("/api/images/enhance")
+    async def enhance(body: EnhanceBody, _: str = Depends(device)) -> dict[str, Any]:
+        """Preview the enhanced prompt without generating."""
+        from gen.types import ContentBlocked
+
+        try:
+            await app.images.check(body.prompt)
+            out = await app.enhance_prompt(body.prompt[:2000], body.preset)
+            if out:
+                await app.images.check(out["prompt"])
+        except ContentBlocked as e:
+            raise HTTPException(400, str(e)) from e
+        return out or {"prompt": body.prompt, "negative": "", "original": body.prompt, "unchanged": True}
 
     @api.post("/api/images/generate")
     async def generate_image(body: ImageBody, dev: str = Depends(device)) -> dict[str, Any]:

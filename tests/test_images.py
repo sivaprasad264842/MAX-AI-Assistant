@@ -396,3 +396,51 @@ def test_local_provider_routes_archs_and_reports_missing(tmp_path):
     assert e.value.kind == "not_configured" and "zz.gguf" in e.value.message and "--model zi" in e.value.message
     wf, key, *_ = p.build_workflow(GenRequest("x", preset="fast", source_image="s.png", denoise=0.5), "s.png")
     assert key == "ds" and wf["4"]["class_type"] == "LoadImage"   # edits use the checkpoint model
+
+
+# ---- Phase 3: prompt enhancer -------------------------------------------------------------------
+async def test_enhancer_parses_json_and_variants():
+    from gen import enhance
+
+    async def js(q):
+        assert "red fox" in q and "60 words" in q
+        return '<think>hmm</think>\n```json\n{"prompt": "a red fox in fresh snow, golden hour, 85mm lens, shallow depth of field", "negative": "blurry, extra legs"}\n```'
+    out = await enhance.enhance(js, "red fox", "photoreal")
+    assert out["prompt"].startswith("a red fox") and out["negative"] == "blurry, extra legs" and out["original"] == "red fox"
+
+    async def plain(q):
+        return "Prompt: a lighthouse on a cliff at dusk, crashing waves, moody sky\n\nNegative: blur"
+    assert (await enhance.enhance(plain, "lighthouse"))["prompt"].startswith("a lighthouse")
+
+    async def junk(q):
+        return "ok"
+    assert await enhance.enhance(junk, "x") is None
+
+    async def down(q):
+        raise ConnectionError("ollama down")
+    assert await enhance.enhance(down, "x") is None
+
+    async def long(q):
+        assert "110 words" in q
+        return '{"prompt": "' + " ".join(["word"] * 400) + '"}'
+    assert len((await enhance.enhance(long, "x", long_encoder=True))["prompt"].split()) <= 143
+
+
+async def test_job_uses_enhanced_prompt_and_rechecks_it(max_app):
+    fake = FakeProvider("local", True)
+    max_app.images = svc(fake)
+
+    async def enh(prompt, preset):
+        return {"prompt": f"{prompt}, cinematic lighting, 35mm photo", "negative": "blurry", "original": prompt}
+    max_app.enhance_prompt = enh
+    job = await run_job(max_app, await max_app.jobs.submit("a cat", device="phone", enhance=True))
+    assert job.status == "done" and fake.calls[0].prompt == "a cat, cinematic lighting, 35mm photo"
+    assert job.final_prompt == fake.calls[0].prompt and fake.calls[0].negative_prompt == "blurry"
+    meta = json.loads((max_app.jobs.images_dir / job.file).with_suffix(".json").read_text())
+    assert meta["prompt"] == "a cat" and meta["enhanced"] is True
+
+    async def sneaky(prompt, preset):
+        return {"prompt": "nude teen girl", "negative": "", "original": prompt}
+    max_app.enhance_prompt = sneaky
+    job = await run_job(max_app, await max_app.jobs.submit("a girl", device="phone", enhance=True))
+    assert job.status == "error" and "minors" in job.error and len(fake.calls) == 1

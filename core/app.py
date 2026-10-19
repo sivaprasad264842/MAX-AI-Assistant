@@ -267,8 +267,17 @@ class Max:
         return await asyncio.wait_for(self.complete_local(question), timeout=30)
 
     async def enhance_prompt(self, prompt: str, preset: str = "fast") -> dict[str, str] | None:
-        """Expand a short prompt into a detailed one (+ negative). Implemented in gen/enhance.py."""
-        return None
+        """Expand a short prompt into a detailed one (+ negative) with the local LLM (gen/enhance.py)."""
+        from gen.enhance import enhance
+
+        long_encoder = False
+        local = self.images.providers.get("local")
+        if local is not None and hasattr(local, "model_for"):
+            try:
+                long_encoder = not local.model_for(preset)[1].is_checkpoint  # T5/Qwen encoders read long prompts
+            except Exception:  # noqa: BLE001
+                pass
+        return await enhance(self.complete_local, prompt, preset, long_encoder=long_encoder)
 
     # ---- models ----------------------------------------------------------
     async def _embed(self, texts: list[str]):  # noqa: ANN202

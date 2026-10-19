@@ -28,7 +28,7 @@ async def set_mode(mode: str, ctx: ToolContext) -> str:
 
 async def generate_image(prompt: str, ctx: ToolContext, width: int | None = None, height: int | None = None,
                          preset: str = "fast", aspect: str = "", count: int = 1, seed: int = 0,
-                         provider: str = "auto") -> ToolResult:
+                         provider: str = "auto", enhance: bool | None = None) -> ToolResult:
     from gen.types import ContentBlocked
 
     try:
@@ -36,7 +36,8 @@ async def generate_image(prompt: str, ctx: ToolContext, width: int | None = None
     except ContentBlocked as e:
         raise ToolFailure(str(e)) from e
     job = await ctx.services.jobs.submit_image(prompt=prompt, ctx=ctx, width=width, height=height, preset=preset,
-                                               aspect=aspect, count=count, seed=seed, provider=provider)
+                                               aspect=aspect, count=count, seed=seed, provider=provider,
+                                               enhance=enhance)
     return ToolResult(True, f"Image job {job.id} started ({job.preset}, {job.count} image(s)). Tell the user you're "
                             f"working on it and will say when it's ready ({job.ahead} job(s) ahead).", {"job": job.id})
 
@@ -64,7 +65,8 @@ def register(reg: Registry) -> None:
                      "preset": {"type": "string", "enum": ["fast", "quality", "photoreal"]},
                      "aspect": {"type": "string", "enum": ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"]},
                      "count": {"type": "integer", "description": "1-4"},
-                     "provider": {"type": "string", "enum": ["auto", "local", "cloud"]}}, ["prompt"]),
+                     "provider": {"type": "string", "enum": ["auto", "local", "cloud"]},
+                     "enhance": {"type": "boolean", "description": "expand the prompt with more detail"}}, ["prompt"]),
              os=ALL_OS)(generate_image)
     reg.tool("edit_image", "Change an existing image (default: the latest one) according to an instruction.",
              params({"instruction": {"type": "string", "description": "the full description of the desired result"},
