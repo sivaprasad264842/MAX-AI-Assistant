@@ -491,3 +491,11 @@ def test_image_http_api(cfg, monkeypatch):
         gal = c.get("/api/gallery", headers=h).json()
         assert gal[0]["provider"] == "local"
     app.store.close()
+
+
+async def test_unexpected_provider_exception_still_falls_back():
+    class Buggy(FakeProvider):
+        async def generate(self, req, progress):
+            raise KeyError("boom")
+    r = await svc(Buggy("local", True), FakeProvider("pollinations")).generate(GenRequest("a cat"))
+    assert r.provider == "pollinations" and "KeyError" in r.extra["attempts"][0]

@@ -167,9 +167,26 @@ class Max:
         self.last_activity = time.time()
 
     # ---- lifecycle -------------------------------------------------------
+    def images_engine_mode(self) -> str:
+        mode = (self.cfg.images.engine or "auto").lower()
+        if mode == "auto":
+            mode = "keep" if self.profile.min_vram_gb >= 5.5 else "ondemand"
+        return mode
+
+    async def _preload_images(self) -> None:
+        await asyncio.sleep(20)  # let the brain load first so the first chat answer isn't delayed
+        try:
+            await self.comfy.ensure_running(timeout=self.cfg.images.local.start_timeout_s)
+            log.info("image engine (ComfyUI) started with MAX and kept running")
+        except Exception as e:  # noqa: BLE001
+            log.warning("image engine didn't start (%s); it will be started on the first image", e)
+
     async def start(self) -> None:
         await asyncio.to_thread(self.comfy.kill_stale)
         self.jobs.start()
+        if self.images_engine_mode() == "keep" and self.comfy.installed():
+            self.comfy.idle_s = float("inf")
+            self.background(self._preload_images())
         self.background(self.comfy.idle_watch())
         self.background(self._backup_loop())
         self.schedule_brain_warmup()

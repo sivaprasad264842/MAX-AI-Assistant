@@ -26,16 +26,24 @@ Start with `max doctor`; it names the broken part and the fix. Logs: `D:\MAX\log
 | Answers are slow (< 10 words/s) | Another app is using GPU memory, so part of the model runs on the CPU. Close games/browsers with hardware acceleration, or lower `llm_ctx` in the profile. `ollama ps` shows the CPU/GPU split. |
 | MAX says it did something but didn't | Simple commands use the deterministic parser and can't do this. For complex requests the small 4B model sometimes skips a tool call. Check the **Activity** tab for what actually ran; rephrase as a direct command, or use ONLINE mode for complex tasks. |
 
-## Images (ComfyUI)
+## Images
+
+Every failed image says why, per provider (e.g. "this laptop ran out of GPU memory…; pollinations skipped
+(MAX is in offline mode)"). `max doctor` checks every preset's model files; `max bench-images` times them.
 
 | Symptom | Fix |
 |---|---|
-| "ComfyUI is not installed" | Run `setup\install.ps1` (without `-SkipImages`). |
-| "Missing checkpoint" | `max download` (resumes the image model download: 2.1 GB DreamShaper LCM on 4 GB GPUs, 7 GB SDXL Turbo on 8 GB+). |
-| Black or noisy images on GTX 16xx cards | Add `"--force-fp32"` (or `"--fp32-vae"`) to `images.comfy_args` in `config.yaml`. |
-| Out of memory / ComfyUI crashed | Lower `profiles[*].image_size` to 512, add `"--lowvram"` to `comfy_args`, close other GPU apps. See `logs\comfyui.log`. |
-| Images take minutes and the laptop crawls | The image model doesn't fit in VRAM/RAM and Windows is swapping (especially from a hard disk). Use the 4 GB profile's DreamShaper LCM instead of SDXL, close big apps, or move `D:\MAX\ComfyUI\models` to the SSD. |
-| First image takes 1–2 minutes | ComfyUI is starting and loading the model; images right after are faster. It stops itself after `idle_shutdown_min` minutes to free memory. |
+| "ComfyUI is not installed" | `setup\install.ps1` (without `-SkipImages`). |
+| "model 'x' is missing …" | `max download --images --model x` (resumable). |
+| "… is a GGUF file: install the ComfyUI-GGUF node" | Re-run `setup\install.ps1` (it clones city96/ComfyUI-GGUF into `ComfyUI\custom_nodes`). |
+| **Out of memory** ("ran out of GPU memory", "ComfyUI crashed") | Use **Fast** or a smaller shape, 1 image at a time; close games/browsers using the GPU; on 4 GB keep `images.engine: ondemand`. For big models add `"--lowvram"` to `images.comfy_args` (or `"--novram"` as a last resort). See `D:\MAX\logs\comfyui.log`. |
+| Black or noisy images on GTX 16xx | Add `"--fp32-vae"` (or `"--force-fp32"`, slower) to `images.comfy_args`. |
+| **CUDA** errors / "Torch not compiled with CUDA" / runs on CPU | `max bench-images` prints ComfyUI's torch + CUDA. Update the NVIDIA driver (the cu128 PyTorch needs driver ≥ 570), then re-run `setup\install.ps1` (it reinstalls CUDA PyTorch if `torch.cuda.is_available()` is false). |
+| **Slow** images | Plug in, Windows power mode *Best performance*, Armoury Crate *Performance/Turbo* (Power saver halves the GPU clock). Keep models on the SSD. First image after a start includes loading the model: `images.engine: keep` (or `setup\start.ps1 -Images keep`) keeps it cached. Too slow anyway → Auto falls back to the cloud after `images.local.generate_timeout_s` (online mode + a key). |
+| Images take minutes and the laptop crawls | The model doesn't fit VRAM/RAM and Windows is swapping. Use the 4 GB profile's models; FLUX.2/Z-Image/SDXL need 6 GB+. |
+| Pollinations: "key rejected" / 401 | Generation needs a key from enter.pollinations.ai in `.env` as `POLLINATIONS_API_KEY`. "out of credits" = daily/free pollen used up. |
+| Cloud never used | MAX is in OFFLINE mode: Auto stays on the laptop. Switch online, or pick **Cloud** for that image. |
+| "I can't create that…" | One of the two fixed content blocks (minors, real people). They are not configurable. |
 
 ## Phone / iPad
 

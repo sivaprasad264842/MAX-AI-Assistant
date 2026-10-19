@@ -62,6 +62,8 @@ def cmd_serve(args: argparse.Namespace) -> int:
         return 1
     if args.no_mic:
         cfg.voice.local_mic = False
+    if args.images_engine:
+        cfg.images.engine = args.images_engine
     app = Max(cfg, with_voice=not args.no_voice)
     api = create_app(app)
     print(f"MAX listening on http://{cfg.server.host}:{cfg.server.port}  (Ctrl+C to stop)")
@@ -162,6 +164,12 @@ def cmd_say(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_bench_images(args: argparse.Namespace) -> int:
+    from core.bench_images import run
+
+    return run(args)
+
+
 def cmd_bench(_: argparse.Namespace) -> int:
     from core.bench import main
 
@@ -251,6 +259,8 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--no-voice", action="store_true", help="don't load speech models")
     s.add_argument("--no-mic", action="store_true", help="don't listen on the laptop mic")
     s.add_argument("--quiet", action="store_true", help="log to file only")
+    s.add_argument("--images-engine", choices=["auto", "keep", "ondemand"],
+                   help="keep ComfyUI running with MAX, or start it per image (default: config images.engine)")
     s.set_defaults(fn=cmd_serve)
     sub.add_parser("doctor", help="check all components").set_defaults(fn=cmd_doctor)
     sub.add_parser("probe", help="show hardware and chosen models").set_defaults(fn=cmd_probe)
@@ -271,6 +281,13 @@ def main(argv: list[str] | None = None) -> int:
     sy.add_argument("--voice")
     sy.set_defaults(fn=cmd_say)
     sub.add_parser("bench", help="voice-loop latency benchmark").set_defaults(fn=cmd_bench)
+    bi = sub.add_parser("bench-images", help="time every image preset/provider on this machine; test fallback")
+    bi.add_argument("--presets", default="fast,quality,photoreal")
+    bi.add_argument("--no-local", action="store_true", help="skip the laptop GPU")
+    bi.add_argument("--no-cloud", action="store_true", help="skip cloud providers")
+    bi.add_argument("--fallback", action="store_true", help="also stop ComfyUI mid-image and check the fallback")
+    bi.add_argument("--prompt", default="a red fox sitting in fresh snow at golden hour, detailed fur, natural light")
+    bi.set_defaults(fn=cmd_bench_images)
     args = p.parse_args(argv)
     try:
         return int(args.fn(args) or 0)

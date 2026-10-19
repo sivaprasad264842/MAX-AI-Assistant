@@ -272,6 +272,10 @@ class Comfy:
                         raw = await asyncio.wait_for(ws.recv(), timeout=1.0)
                     except asyncio.TimeoutError:
                         continue
+                    except Exception as e:  # noqa: BLE001 - websocket closed: ComfyUI died or restarted
+                        self._check_alive()
+                        raise ComfyError("ComfyUI closed the connection mid-image (it probably crashed, often "
+                                         "out of memory). See logs/comfyui.log", "crashed") from e
                     if isinstance(raw, (bytes, bytearray)):
                         continue  # binary preview frames
                     try:
@@ -326,6 +330,9 @@ class Comfy:
         except asyncio.CancelledError:
             await self.interrupt(pid)
             raise
+        except (httpx.HTTPError, OSError) as e:
+            raise ComfyError(f"Lost the connection to ComfyUI ({type(e).__name__}); it probably crashed "
+                             "(often out of memory). See logs/comfyui.log", "crashed") from e
         except ComfyError as e:
             if e.kind in ("timeout", "cancelled"):
                 await self.interrupt(pid)

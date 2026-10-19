@@ -21,7 +21,7 @@ downloads (~17 GB).
 | Simple command ("open notepad and set volume to 30") | under 1 s after it's understood |
 | End of your speech → MAX starts talking | about 2.5–3.5 s |
 | Speech recognition (Whisper small, GPU) | about 0.6 s |
-| First image after ComfyUI starts / next images (within 3 min) | about 2 min / about 17 s |
+| First image after ComfyUI starts / next images (within 3 min) | about 2 min / about 17 s (Fast preset; measured before the image rework; re-measure with `max bench-images`) |
 | Reading the screen (2B vision model on CPU; first use loads it, ~2 min) | about 35 s |
 | First answer after an image | up to about 60 s (the brain reloads into the GPU) |
 
@@ -68,6 +68,17 @@ Open the printed `http://127.0.0.1:8765/#token=…` link once. The browser remem
 (click the install icon in the address bar to get a MAX app window).
 
 Terminal chat (uses the running server): `.venv\Scripts\max chat`
+
+**Start everything with one command** (Ollama + ComfyUI + MAX):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File setup\start.ps1              # -Images keep|ondemand, -Hidden, -NoMic
+```
+
+**Images:** `max doctor` lists each image preset's model; `max bench-images` times every preset on your GPU
+and each cloud provider (`--fallback` also kills ComfyUI mid-image to check the cloud fallback). Optional
+cloud fallback keys go in `.env` (`POLLINATIONS_API_KEY`, `HF_TOKEN`). Models per GPU, adding models and
+LoRAs: [IMAGES.md](IMAGES.md).
 
 ## 3. Start automatically at logon
 

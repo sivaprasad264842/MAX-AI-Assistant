@@ -189,6 +189,9 @@ class ImagesCfg(BaseModel):
     # Keep the image model in VRAM after the queue empties? None = auto: only on GPUs >= 12 GB.
     # On smaller GPUs the model is moved to RAM so the LLM can use the GPU (next image reloads in seconds).
     keep_in_vram: bool | None = None
+    # ComfyUI process: "keep" = start with MAX and keep running (model cached in RAM, no cold starts),
+    # "ondemand" = start on the first image, stop after idle_shutdown_min, "auto" = keep on GPUs >= 6 GB.
+    engine: str = "auto"
     local: LocalProviderCfg = Field(default_factory=LocalProviderCfg)
     pollinations: PollinationsCfg = Field(default_factory=PollinationsCfg)
     huggingface: HFProviderCfg = Field(default_factory=HFProviderCfg)

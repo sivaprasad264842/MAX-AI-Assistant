@@ -32,7 +32,13 @@ Images: [docs/IMAGES.md](docs/IMAGES.md) · Problems: [docs/TROUBLESHOOTING.md](
 powershell -ExecutionPolicy Bypass -File setup\install.ps1   # once
 .venv\Scripts\max doctor                                     # check everything
 .venv\Scripts\max serve                                      # run (or setup\autostart.ps1)
+powershell -ExecutionPolicy Bypass -File setup\start.ps1     # or: Ollama + ComfyUI + MAX in one go
+.venv\Scripts\max bench-images --fallback                   # time image presets on your GPU, test fallback
 ```
+
+Optional free cloud fallback for images: put `POLLINATIONS_API_KEY` (enter.pollinations.ai) and/or
+`HF_TOKEN` in `.env`. Adding image models / LoRAs and troubleshooting OOM, CUDA and speed:
+[docs/IMAGES.md](docs/IMAGES.md), [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md#images).
 
 ## Layout
 
@@ -46,6 +52,6 @@ workflows/ ComfyUI API-format workflow templates (fast, quality, photoreal, zima
 memory/   SQLite store, recall, summaries
 clients/  pwa/ (installable web app)
 scripts/  your allowlisted automation scripts
-setup/    install.ps1, autostart.ps1, hardware_probe.py, download_models.py
+setup/    install.ps1, start.ps1, autostart.ps1, hardware_probe.py, download_models.py
 tests/    pytest suite
 ```

@@ -163,7 +163,12 @@ def run_checks(cfg: Config) -> list[Check]:
         for rel in im.downloads or {f"checkpoints/{im.file}": ""}:
             if not (comfy / "models" / rel).exists():
                 miss.append(rel.split("/")[-1])
-        used = ", ".join(n for n, k in prof.image_presets.items() if k == key) or "edits/HD"
+        roles = [n for n, k in prof.image_presets.items() if k == key]
+        if key == prof.image and not prof.image_presets:
+            roles.append("all presets")
+        if key == (prof.image_edit or prof.image):
+            roles.append("edits/HD")
+        used = ", ".join(dict.fromkeys(roles)) or "default"
         add(Check(f"Image model {key}", "fail" if miss else "ok", f"{used}" + (f" - missing {', '.join(miss)}" if miss else ""),
                   f"max download --images --model {key}"))
         if im.needs_gguf and not (comfy / "custom_nodes" / "ComfyUI-GGUF").exists():

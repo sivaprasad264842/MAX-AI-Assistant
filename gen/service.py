@@ -79,7 +79,8 @@ class ImageService:
             await self.check(req.prompt, edit_of_photo=edit_of_photo)
         if not req.seed:
             req.seed = random.randint(1, 2**31 - 1)
-        cands, attempts = self.candidates(provider)
+        cands, skipped = self.candidates(provider)
+        attempts: list[str] = []
         for p in cands:
             ok, why = p.configured()
             if not ok:
@@ -93,12 +94,16 @@ class ImageService:
                 return res
             except ContentBlocked:
                 raise
-            except ProviderError as e:
+            except Exception as e:  # noqa: BLE001 - a provider bug must not stop the fallback chain
+                if not isinstance(e, ProviderError):
+                    log.exception("image provider %s raised unexpectedly", p.name)
+                    e = ProviderError(p.name, "server", f"unexpected error: {type(e).__name__}: {e}")
                 attempts.append(f"{LABELS.get(p.name, p.name)} {e.message}" if p.name in LABELS else str(e))
                 log.warning("image provider %s failed (%s): %s", p.name, e.kind, e.message)
                 if not e.should_fallback:
                     raise
                 await progress(0.0, f"{p.name} failed, trying the next provider")
+        attempts += skipped
         hint = ""
         if not self.is_online() and self.cloud_requires_online and provider == "auto" and any(
                 not self.providers[n].is_local and self.providers[n].configured()[0] for n in self.order):

@@ -106,6 +106,11 @@ class FakeComfy:
                     return
                 await asyncio.sleep(0.3 if self.mode == "slow" else 0.01)
                 await self.send({"type": "progress", "data": {"value": v, "max": 4, "prompt_id": pid, "node": k}})
+            if self.mode == "die":   # ComfyUI process killed mid-image: sockets drop, HTTP refuses
+                for sock in list(self.sockets):
+                    await sock.close(code=1011)
+                self.sockets.clear()
+                return
             if self.mode == "oom":
                 await self.send({"type": "execution_error", "data": {
                     "prompt_id": pid, "exception_type": "torch.OutOfMemoryError",
@@ -211,4 +216,14 @@ async def test_local_provider_end_to_end(fake_comfy, tmp_path, monkeypatch):
     with pytest.raises(ProviderError) as e:
         await p.generate(GenRequest("a fox"), prog)
     assert e.value.kind == "not_configured" and "max download" in e.value.message
+    await c.http.aclose()
+
+
+async def test_comfy_dying_mid_image_is_a_crash_not_a_traceback(fake_comfy, tmp_path):
+    """Found by killing a real ComfyUI mid-job: the closed websocket used to escape as ConnectionClosedError."""
+    fake_comfy.mode = "die"
+    c = client(fake_comfy, tmp_path)
+    with pytest.raises(ComfyError) as e:
+        await c.execute(dict(WF), timeout=10)
+    assert e.value.kind == "crashed"
     await c.http.aclose()
