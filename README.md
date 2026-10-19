@@ -8,8 +8,10 @@ unless you switch to ONLINE mode, and MAX says so out loud when a request goes o
 - **Brain**: Qwen3 via Ollama with memory of past chats and facts ("Max, remember that…")
 - **Laptop control**: apps, windows, volume, brightness, media, files, screenshots, screen reading,
   typing, scripts, power — risky actions need a spoken or tapped "yes, confirm"; every action is logged
-- **Images**: generate and edit with ComfyUI (DreamShaper 8 LCM on 4 GB GPUs, SDXL Turbo on 8 GB+),
-  background jobs, gallery
+- **Images**: local ComfyUI first (models picked for your GPU: DreamShaper/Realistic Vision on 4 GB,
+  FLUX.2 [klein] / Z-Image / Qwen-Image / FLUX.2 [dev] on bigger cards), automatic fallback to free cloud
+  (Pollinations, Hugging Face), Fast / Quality / Photoreal presets, live progress, cancel, HD 2× upscale,
+  prompt enhancer, gallery with full metadata — see [docs/IMAGES.md](docs/IMAGES.md)
 - **Everywhere**: one installable web app (PWA) for laptop, Android and iPad
 
 ```
@@ -18,12 +20,13 @@ laptop mic ───────────────────────
                                                         ├─ agent loop ─► Ollama (local)  / free cloud (ONLINE)
                                                         ├─ tools (allowlist, confirm, audit)
                                                         ├─ memory (SQLite + embeddings)
-                                                        ├─ image jobs ─► ComfyUI (on demand)
+                                                        ├─ ImageService ─► ComfyUI (local, on demand)
+                                                        │                └► Pollinations / HF (fallback)
                                                         └─ Kokoro TTS ─► speaker of the device you used
 ```
 
 Start here: [docs/SETUP.md](docs/SETUP.md) · Daily use: [docs/USAGE.md](docs/USAGE.md) ·
-Problems: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)
+Images: [docs/IMAGES.md](docs/IMAGES.md) · Problems: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File setup\install.ps1   # once
@@ -38,7 +41,8 @@ core/     server, agent loop, sessions (voice state machine), intents, config, C
 voice/    VAD, Whisper STT, wake word, Kokoro TTS, laptop mic/speaker
 llm/      Ollama + OpenAI-compatible cloud clients, router
 tools/    registry (risk levels, audit) + windows/ + clients/ (phone, iPad)
-gen/      ComfyUI client, workflows, image job queue
+gen/      ImageService, providers/ (local ComfyUI, Pollinations, HF), hard content blocks, job queue
+workflows/ ComfyUI API-format workflow templates (fast, quality, photoreal, zimage, flux2, ...)
 memory/   SQLite store, recall, summaries
 clients/  pwa/ (installable web app)
 scripts/  your allowlisted automation scripts

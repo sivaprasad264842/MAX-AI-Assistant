@@ -324,3 +324,75 @@ async def test_variation_reuses_prompt_with_new_seed(max_app):
     var = await run_job(max_app, await max_app.jobs.submit("", device="phone", kind="variation", source=src))
     assert var.status == "done", var.error
     assert fake.calls[-1].prompt == "a red barn" and fake.calls[-1].seed != 5 and var.preset == "photoreal"
+
+
+# ---- Phase 2: model tiers, new architectures, downloads ---------------------------------------
+NEW_ARCH_VARS = {**VARS, "unet_gguf": "m.gguf", "unet_st": "", "clip_gguf": "", "clip_st": "te.safetensors",
+                 "clip_type": "lumina2", "vae": "ae.safetensors", "shift": 3.0, "guidance": 4.0}
+
+
+@pytest.mark.parametrize("name", ["zimage", "flux2", "flux2_dev", "qwen_image"])
+def test_new_arch_workflows_pick_the_right_loaders(name):
+    wf = templates.build(name, NEW_ARCH_VARS)
+    types = {n["class_type"] for n in wf.values()}
+    assert "UnetLoaderGGUF" in types and "UNETLoader" not in types
+    assert "CLIPLoader" in types and "CLIPLoaderGGUF" not in types
+    wf = templates.build(name, {**NEW_ARCH_VARS, "unet_gguf": "", "unet_st": "m.safetensors",
+                                "clip_gguf": "q.gguf", "clip_st": ""})
+    types = {n["class_type"] for n in wf.values()}
+    assert "UNETLoader" in types and "UnetLoaderGGUF" not in types and "CLIPLoaderGGUF" in types
+    for n in wf.values():
+        for v in n["inputs"].values():
+            if isinstance(v, list) and len(v) == 2 and isinstance(v[1], int):
+                assert v[0] in wf
+
+
+def test_every_profile_and_model_is_consistent():
+    from core.config import load_config
+    from core.downloads_images import needed_models, plan
+
+    cfg = load_config()
+    for prof in cfg.profiles:
+        for key in needed_models(cfg, prof):
+            m = cfg.images.models[key]   # KeyError = a profile points at an unknown model
+            if not m.is_checkpoint:
+                assert m.clip and m.clip_type and m.vae, key
+                templates.build(m.workflow or m.arch, {**NEW_ARCH_VARS, "unet_gguf": m.file, "clip_type": m.clip_type})
+            files = {rel.split("/")[-1] for rel in m.downloads}
+            assert m.file in files, key
+            for f in (m.clip, m.vae, m.lora):
+                assert not f or f in files, (key, f)
+        if prof.image_edit:
+            assert cfg.images.models[prof.image_edit].is_checkpoint
+        items, problems = plan(cfg, prof)
+        assert not problems and all(u.startswith("https://") for _, u, _ in items)
+        assert len({d for _, _, d in items}) == len(items)  # shared text encoders only once
+
+
+def test_local_provider_routes_archs_and_reports_missing(tmp_path):
+    from core.config import ImageModel, ImagesCfg, Profile
+    from gen.comfy import Comfy
+    from gen.providers.local import LocalComfyProvider
+
+    root = tmp_path / "comfy"
+    for rel in ("diffusion_models/k.gguf", "text_encoders/q.gguf", "vae/v.safetensors", "checkpoints/ds.safetensors"):
+        (root / "models" / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / "models" / rel).write_bytes(b"x")
+    cfg = ImagesCfg(models={
+        "klein": ImageModel(file="k.gguf", arch="flux2", clip="q.gguf", clip_type="flux2", vae="v.safetensors",
+                            steps=4, sampler="euler", native=768),
+        "ds": ImageModel(file="ds.safetensors", steps=6, sampler="lcm"),
+        "zi": ImageModel(file="zz.gguf", arch="zimage", clip="q.gguf", clip_type="lumina2", vae="v.safetensors")})
+    prof = Profile(name="t", image="ds", image_presets={"fast": "klein", "photoreal": "zi"}, image_edit="ds")
+    p = LocalComfyProvider(Comfy("http://x", root, [], tmp_path, 3), cfg, prof, root)
+    with pytest.raises(ProviderError, match="ComfyUI-GGUF"):
+        p.build_workflow(GenRequest("a fox", width=700, height=500, preset="fast"))
+    (root / "custom_nodes" / "ComfyUI-GGUF").mkdir(parents=True)
+    wf, key, m, steps = p.build_workflow(GenRequest("a fox", width=700, height=500, preset="fast"))
+    assert key == "klein" and steps == 4
+    assert wf["7"]["class_type"] == "EmptyFlux2LatentImage" and wf["7"]["inputs"]["width"] % 16 == 0
+    with pytest.raises(ProviderError) as e:
+        p.build_workflow(GenRequest("a fox", preset="photoreal"))
+    assert e.value.kind == "not_configured" and "zz.gguf" in e.value.message and "--model zi" in e.value.message
+    wf, key, *_ = p.build_workflow(GenRequest("x", preset="fast", source_image="s.png", denoise=0.5), "s.png")
+    assert key == "ds" and wf["4"]["class_type"] == "LoadImage"   # edits use the checkpoint model

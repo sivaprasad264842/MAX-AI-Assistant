@@ -264,7 +264,12 @@ class JobQueue:
             else:
                 msg = f"Sorry, the image failed. {job.error[:200]}"
             if self.q.empty():
-                # Hand the GPU back to the brain (ComfyUI already freed its models; it exits when idle).
+                # Batch/queue done: hand the GPU back to the brain (model stays cached in RAM; ComfyUI exits
+                # when idle). Big GPUs keep the image model in VRAM for instant follow-ups.
+                keep = cfg_keep if (cfg_keep := self.app.cfg.images.keep_in_vram) is not None \
+                    else self.app.profile.min_vram_gb >= 11.5
+                if not keep and self.app.comfy.proc is not None:
+                    await self.app.comfy.free()
                 self.app.schedule_brain_warmup()
             await self.app.announce(job.device, msg)
             if job.status == "done" and job.from_local_mic and self.app.cfg.images.open_on_laptop and sys.platform == "win32":

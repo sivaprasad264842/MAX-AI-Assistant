@@ -1,0 +1,20 @@
+{
+  "_meta": {"title": "FLUX.2 [klein] 4B distilled (BFL, Apache-2.0): 4 steps, cfg 1, euler, Flux2Scheduler",
+            "source": "ComfyUI official template image_flux2_klein_text_to_image.json; GGUF loaders from ComfyUI-GGUF"},
+  "1a": {"_if": "unet_gguf", "_bypass": {"0": ["1b", 0]}, "class_type": "UnetLoaderGGUF", "inputs": {"unet_name": "$unet_gguf"}},
+  "1b": {"_if": "unet_st", "class_type": "UNETLoader", "inputs": {"unet_name": "$unet_st", "weight_dtype": "default"}},
+  "2a": {"_if": "clip_gguf", "_bypass": {"0": ["2b", 0]}, "class_type": "CLIPLoaderGGUF", "inputs": {"clip_name": "$clip_gguf", "type": "$clip_type"}},
+  "2b": {"_if": "clip_st", "class_type": "CLIPLoader", "inputs": {"clip_name": "$clip_st", "type": "$clip_type", "device": "default"}},
+  "3": {"class_type": "VAELoader", "inputs": {"vae_name": "$vae"}},
+  "5": {"class_type": "CLIPTextEncode", "inputs": {"text": "$prompt", "clip": ["2a", 0]}},
+  "6": {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["5", 0]}},
+  "11": {"class_type": "CFGGuider", "inputs": {"model": ["1a", 0], "positive": ["5", 0], "negative": ["6", 0], "cfg": "$cfg"}},
+  "12": {"class_type": "RandomNoise", "inputs": {"noise_seed": "$seed"}},
+  "13": {"class_type": "KSamplerSelect", "inputs": {"sampler_name": "$sampler"}},
+  "14": {"class_type": "Flux2Scheduler", "inputs": {"steps": "$steps", "width": "$width", "height": "$height"}},
+  "7": {"class_type": "EmptyFlux2LatentImage", "inputs": {"width": "$width", "height": "$height", "batch_size": 1}},
+  "8": {"class_type": "SamplerCustomAdvanced", "inputs": {"noise": ["12", 0], "guider": ["11", 0], "sampler": ["13", 0],
+        "sigmas": ["14", 0], "latent_image": ["7", 0]}},
+  "9": {"class_type": "VAEDecodeTiled", "inputs": {"samples": ["8", 0], "vae": ["3", 0], "tile_size": 512}},
+  "10": {"class_type": "SaveImage", "inputs": {"images": ["9", 0], "filename_prefix": "$prefix"}}
+}

@@ -43,6 +43,7 @@ class Profile(BaseModel):
     image: str = "sdxl-turbo"
     image_size: int = 512
     image_presets: dict[str, str] = Field(default_factory=dict)  # preset -> model key, overrides images.presets
+    image_edit: str = ""        # SD1.5/SDXL checkpoint used for edits + HD ("" = first checkpoint among presets)
 
 
 class LLMCfg(BaseModel):
@@ -91,8 +92,21 @@ class VoiceCfg(BaseModel):
     tts_model: str = "kokoro-v1.0.int8.onnx"
 
 
+CHECKPOINT_ARCHS = ("sd15", "sdxl")
+
+
 class ImageModel(BaseModel):
-    file: str
+    file: str                  # checkpoint (sd15/sdxl) or diffusion model (.safetensors or .gguf)
+    arch: str = "sd15"         # sd15 | sdxl | zimage | flux2 | flux2_dev | qwen_image
+    workflow: str = ""         # template override ("" = preset workflow for checkpoints, arch for the rest)
+    clip: str = ""             # text encoder file (models/text_encoders) for non-checkpoint archs
+    clip_type: str = ""        # CLIPLoader type: lumina2 (Z-Image), flux2, qwen_image
+    vae: str = ""              # separate VAE file (models/vae); optional for checkpoints
+    shift: float = 3.0         # ModelSamplingAuraFlow shift (Z-Image, Qwen-Image)
+    guidance: float = 4.0      # FluxGuidance (FLUX.2 dev)
+    size_gb: float = 0         # total download size, for messages
+    license: str = ""
+    downloads: dict[str, str] = Field(default_factory=dict)  # "<models subfolder>/<file>": url
     cfg: float = 1.0
     sampler: str = "euler_ancestral"
     scheduler: str = "sgm_uniform"
@@ -102,6 +116,14 @@ class ImageModel(BaseModel):
     lora_strength: float = 1.0
     clip_skip: int = -1        # photoreal workflow: -1 = none, -2 = skip last CLIP layer
     negative: str | None = None  # model-specific default negative prompt
+
+    @property
+    def is_checkpoint(self) -> bool:
+        return self.arch in CHECKPOINT_ARCHS
+
+    @property
+    def needs_gguf(self) -> bool:
+        return self.file.endswith(".gguf") or self.clip.endswith(".gguf")
 
 
 class ImagePreset(BaseModel):
@@ -160,9 +182,13 @@ class ImagesCfg(BaseModel):
     cloud_requires_online: bool = True   # Auto never sends a prompt off the laptop in OFFLINE mode
     default_negative: str = "blurry, low quality, deformed, watermark, text artifacts"
     upscale_model: str = ""              # file in ComfyUI/models/upscale_models for the HD button ("" = Lanczos)
+    upscale_url: str = ""                # where `max download` gets upscale_model from
     upscale_denoise: float = 0.3
     enhance_default: bool = False        # prompt enhancer on by default
     max_batch: int = 4
+    # Keep the image model in VRAM after the queue empties? None = auto: only on GPUs >= 12 GB.
+    # On smaller GPUs the model is moved to RAM so the LLM can use the GPU (next image reloads in seconds).
+    keep_in_vram: bool | None = None
     local: LocalProviderCfg = Field(default_factory=LocalProviderCfg)
     pollinations: PollinationsCfg = Field(default_factory=PollinationsCfg)
     huggingface: HFProviderCfg = Field(default_factory=HFProviderCfg)

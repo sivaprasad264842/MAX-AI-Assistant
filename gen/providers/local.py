@@ -39,13 +39,41 @@ class LocalComfyProvider:
     def model_for(self, preset_name: str, override: str | None = None) -> tuple[str, ImageModel]:
         key = override or self.profile.image_presets.get(preset_name) or self.preset(preset_name).model \
             or self.profile.image
+        if override and override not in self.cfg.models:  # a cloud model name passed through "model"
+            key = self.profile.image_presets.get(preset_name) or self.preset(preset_name).model or self.profile.image
         m = self.cfg.models.get(key)
         if m is None:
             raise ProviderError(self.name, "not_configured", f"image model '{key}' is not in config.yaml images.models")
         return key, m
 
+    # where ComfyUI looks for each kind of file
+    FOLDERS = {"checkpoints": ("checkpoints",), "unet": ("diffusion_models", "unet"),
+               "clip": ("text_encoders", "clip"), "vae": ("vae",), "loras": ("loras",),
+               "upscale": ("upscale_models",)}
+
+    def find_file(self, kind: str, name: str) -> Path | None:
+        for folder in self.FOLDERS[kind]:
+            p = self.comfy_dir / "models" / folder / name
+            if p.exists():
+                return p
+        return None
+
     def checkpoint_path(self, m: ImageModel) -> Path:
         return self.comfy_dir / "models" / "checkpoints" / m.file
+
+    def missing_files(self, m: ImageModel) -> list[str]:
+        miss = []
+        if m.is_checkpoint:
+            if not self.find_file("checkpoints", m.file):
+                miss.append(m.file)
+        else:
+            for kind, name in (("unet", m.file), ("clip", m.clip), ("vae", m.vae)):
+                if not name or not self.find_file(kind, name):
+                    miss.append(name or f"<{kind} not set in config>")
+        return miss
+
+    def gguf_installed(self) -> bool:
+        return (self.comfy_dir / "custom_nodes" / "ComfyUI-GGUF").exists()
 
     def native_size(self, m: ImageModel) -> int:
         return m.native or self.profile.image_size
@@ -55,29 +83,60 @@ class LocalComfyProvider:
             return False, f"local: ComfyUI is not installed at {self.comfy_dir} (run setup\\install.ps1)"
         return True, ""
 
+    def checkpoint_model_for(self, preset_name: str) -> tuple[str, ImageModel]:
+        """Edits and HD need a classic checkpoint (img2img/upscale templates)."""
+        if self.profile.image_edit and self.profile.image_edit in self.cfg.models:
+            return self.profile.image_edit, self.cfg.models[self.profile.image_edit]
+        for name in (preset_name, "fast", "quality", "photoreal"):
+            key, m = self.model_for(name)
+            if m.is_checkpoint:
+                return key, m
+        key = self.profile.image
+        m = self.cfg.models.get(key)
+        if m is not None and m.is_checkpoint:
+            return key, m
+        raise ProviderError(self.name, "not_configured", "edits/HD need an SD1.5/SDXL checkpoint model in a preset")
+
     # ---- generation -----------------------------------------------------
     def build_workflow(self, req: GenRequest, image_name: str = "") -> tuple[dict, str, ImageModel, int]:
         preset_name = "hd" if req.upscale else req.preset
         preset = self.preset(req.preset)
-        key, m = self.model_for(req.preset, req.model)
-        if not self.checkpoint_path(m).exists():
+        if req.upscale or req.source_image:
+            key, m = self.checkpoint_model_for(req.preset)
+        else:
+            key, m = self.model_for(req.preset, req.model)
+        missing = self.missing_files(m)
+        if missing:
             raise ProviderError(self.name, "not_configured",
-                                f"checkpoint {m.file} for '{key}' is missing (run: max download --images)")
-        steps = req.steps or preset.steps or m.steps or self.cfg.steps
+                                f"model '{key}' is missing {', '.join(missing)} (run: max download --images --model {key})")
+        if m.needs_gguf and not self.gguf_installed():
+            raise ProviderError(self.name, "not_configured",
+                                f"model '{key}' is a GGUF file: install the ComfyUI-GGUF node (setup\\install.ps1)")
+        if m.is_checkpoint:
+            steps = req.steps or preset.steps or m.steps or self.cfg.steps
+        else:
+            steps = req.steps or m.steps or self.cfg.steps
+        step16 = 16 if m.arch in ("flux2", "flux2_dev", "zimage", "qwen_image") else 8
+        lora_ok = bool(m.lora and self.find_file("loras", m.lora))
         v: dict = {
             "ckpt": m.file, "prompt": req.prompt, "negative": req.negative_prompt,
-            "width": snap(req.width, 8, 64), "height": snap(req.height, 8, 64), "seed": req.seed, "steps": steps,
-            "cfg": preset.cfg if preset.cfg is not None else m.cfg, "sampler": m.sampler, "scheduler": m.scheduler,
-            "lora": m.lora if m.lora and (self.comfy_dir / "models" / "loras" / m.lora).exists() else "",
-            "lora_strength": m.lora_strength, "clip_skip": m.clip_skip, "prefix": f"max_{preset_name}",
-            "hires_scale": preset.hires_scale, "hires_steps": preset.hires_steps or max(4, steps // 2),
-            "hires_denoise": preset.hires_denoise, "image": image_name, "denoise": req.denoise,
+            "width": snap(req.width, step16, 64), "height": snap(req.height, step16, 64), "seed": req.seed,
+            "steps": steps, "cfg": preset.cfg if (preset.cfg is not None and m.is_checkpoint) else m.cfg,
+            "sampler": m.sampler, "scheduler": m.scheduler,
+            "lora": m.lora if lora_ok else "", "lora_strength": m.lora_strength, "clip_skip": m.clip_skip,
+            "prefix": f"max_{preset_name}", "hires_scale": preset.hires_scale,
+            "hires_steps": preset.hires_steps or max(4, steps // 2), "hires_denoise": preset.hires_denoise,
+            "image": image_name, "denoise": req.denoise,
+            "vae": m.vae if (m.vae and self.find_file("vae", m.vae)) else "",
+            "unet_gguf": m.file if m.file.endswith(".gguf") else "", "unet_st": "" if m.file.endswith(".gguf") else m.file,
+            "clip_gguf": m.clip if m.clip.endswith(".gguf") else "", "clip_st": "" if m.clip.endswith(".gguf") else m.clip,
+            "clip_type": m.clip_type, "shift": m.shift, "guidance": m.guidance,
         }
-        if m.lora and not v["lora"]:
+        if m.lora and not lora_ok:
             log.warning("LoRA %s not found in ComfyUI/models/loras; generating without it", m.lora)
         if req.upscale:
             up = self.cfg.upscale_model
-            v["upscale_model"] = up if up and (self.comfy_dir / "models" / "upscale_models" / up).exists() else ""
+            v["upscale_model"] = up if up and self.find_file("upscale", up) else ""
             v["denoise"] = self.cfg.upscale_denoise
             v["steps"] = max(steps, int(round(2 / max(v["denoise"], 0.2))))
             wf = templates.build("upscale", v)
@@ -86,7 +145,8 @@ class LocalComfyProvider:
             v["steps"] = max(steps, int(round(2 / max(req.denoise, 0.2))))
             wf = templates.build("img2img", v)
         else:
-            wf = templates.build(preset.workflow, v)
+            workflow = m.workflow or (preset.workflow if m.is_checkpoint else m.arch)
+            wf = templates.build(workflow, v)
         return wf, key, m, v["steps"]
 
     async def generate(self, req: GenRequest, progress: ProgressFn) -> GenResult:
@@ -115,8 +175,6 @@ class LocalComfyProvider:
             raise ProviderError(self.name, _KIND.get(e.kind, "server"), str(e)) from e
         except templates.TemplateError as e:
             raise ProviderError(self.name, "rejected", f"workflow problem: {e}") from e
-        finally:
-            await self.comfy.free()
         from PIL import Image
         import io
         with Image.open(io.BytesIO(images[0])) as im:

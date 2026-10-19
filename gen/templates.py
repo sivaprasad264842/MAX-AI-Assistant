@@ -4,7 +4,8 @@ Template rules (kept tiny so the JSON stays copy-pasteable from ComfyUI's "Save 
   - a string value that is exactly "$name" is replaced by vars[name], keeping its type (int/float/str);
   - keys starting with "_" are MAX metadata and are stripped before sending;
   - a node with "_if": "name" is removed when vars[name] is empty. Links to its outputs are rewired using
-    "_bypass": {"<output index>": "<input name>"} (e.g. a skipped LoRA passes model/clip straight through);
+    "_bypass": {"<output index>": "<input name>" | [node, output]} (e.g. a skipped LoRA passes model/clip
+    straight through; a skipped GGUF loader falls back to the safetensors loader node);
   - nodes nothing links to any more (and that aren't outputs) are pruned.
 """
 from __future__ import annotations
@@ -62,7 +63,8 @@ def fill(template: dict[str, Any], vars: dict[str, Any]) -> dict[str, Any]:
     for nid, node in list(nodes.items()):
         cond = node.get("_if")
         if cond and not vars.get(cond):
-            bypass[nid] = {k: node["inputs"].get(name) for k, name in (node.get("_bypass") or {}).items()}
+            bypass[nid] = {k: (name if _is_link(name) else node["inputs"].get(name))
+                           for k, name in (node.get("_bypass") or {}).items()}
             del nodes[nid]
 
     def resolve(link: list) -> list | None:

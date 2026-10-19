@@ -4,11 +4,13 @@
   Usage (from the project folder, in PowerShell):
       powershell -ExecutionPolicy Bypass -File setup\install.ps1
       powershell -ExecutionPolicy Bypass -File setup\install.ps1 -DataDir E:\MAX -SkipImages
+      powershell -ExecutionPolicy Bypass -File setup\install.ps1 -ImageModels flux2-klein-4b   # extra image models
 
   What it does
     1. Python 3.12 virtual environment + MAX packages
     2. Ollama (if missing) with its model folder on the data drive
-    3. ComfyUI + CUDA PyTorch in its own venv (image generation)
+    3. ComfyUI + CUDA PyTorch in its own venv (image generation) + the ComfyUI-GGUF node
+       (quantized FLUX.2 / Z-Image / Qwen-Image models)
     4. Tailscale (private network for phone / iPad)
     5. Downloads the models that fit this machine (setup\download_models.py)
     6. Runs `max doctor`
@@ -17,7 +19,8 @@ param(
   [string]$DataDir = "D:\MAX",
   [switch]$SkipImages,
   [switch]$SkipTailscale,
-  [switch]$SkipModels
+  [switch]$SkipModels,
+  [string[]]$ImageModels = @()
 )
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
@@ -98,6 +101,14 @@ if (-not $SkipImages) {
   }
   & $cpy -m pip install -r "$comfy\requirements.txt" -q
   Ok "ComfyUI installed (MAX starts it on demand)"
+  # GGUF loader for quantized models (city96/ComfyUI-GGUF, Apache-2.0)
+  $gguf = "$comfy\custom_nodes\ComfyUI-GGUF"
+  if (-not (Test-Path "$gguf\nodes.py")) {
+    if (-not (Have git)) { Winget "Git.Git"; $env:PATH += ";C:\Program Files\Git\cmd" }
+    git clone --depth 1 https://github.com/city96/ComfyUI-GGUF.git $gguf
+  }
+  & $cpy -m pip install -r "$gguf\requirements.txt" -q
+  Ok "ComfyUI-GGUF node installed"
 }
 
 # ---- 4. Tailscale ---------------------------------------------------------
@@ -113,6 +124,11 @@ if (-not $SkipModels) {
   $args5 = @("$Root\setup\download_models.py")
   if ($SkipImages) { $args5 += "--skip-images" }
   & "$Root\.venv\Scripts\python.exe" @args5
+  if ($ImageModels.Count -gt 0 -and -not $SkipImages) {
+    $dl = @("download", "--images")
+    foreach ($m in $ImageModels) { $dl += @("--model", $m) }
+    & "$Root\.venv\Scripts\max.exe" @dl
+  }
 }
 
 # ---- 6. doctor ------------------------------------------------------------

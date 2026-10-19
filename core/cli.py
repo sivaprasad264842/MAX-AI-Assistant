@@ -85,7 +85,9 @@ def cmd_probe(_: argparse.Namespace) -> int:
 def cmd_download(args: argparse.Namespace) -> int:
     from core.downloads import run
 
-    return run(skip_images=args.skip_images, skip_ollama=args.skip_ollama)
+    extra = [m.strip() for m in (args.model or []) for m in m.split(",") if m.strip()]
+    return run(skip_images=args.skip_images, skip_ollama=args.skip_ollama, image_models=extra,
+               images_only=args.images)
 
 
 def cmd_token(args: argparse.Namespace) -> int:
@@ -255,6 +257,8 @@ def main(argv: list[str] | None = None) -> int:
     d = sub.add_parser("download", help="download models for this machine")
     d.add_argument("--skip-images", action="store_true")
     d.add_argument("--skip-ollama", action="store_true")
+    d.add_argument("--images", action="store_true", help="only image models")
+    d.add_argument("--model", action="append", help="extra image model key(s) from config.yaml, e.g. flux2-klein-4b")
     d.set_defaults(fn=cmd_download)
     sub.add_parser("chat", help="chat with the running MAX in the terminal").set_defaults(fn=cmd_chat)
     t = sub.add_parser("token", help="manage device tokens")

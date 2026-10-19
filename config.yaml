@@ -15,22 +15,59 @@ profile: auto
 
 # Hardware profiles. The first one whose min_vram_gb <= detected VRAM wins (cpu = 0).
 profiles:
+  # image_presets: which model each image preset uses on this tier (keys in images.models).
+  - name: gpu-24gb             # RTX 3090/4090/5090 class (+ 64 GB RAM for FLUX.2 dev's text encoder)
+    min_vram_gb: 22
+    llm: qwen3:14b
+    llm_ctx: 16384
+    vision: qwen3-vl:8b-instruct
+    stt: { model: large-v3-turbo, device: cuda, compute_type: int8_float16 }
+    image: flux2-klein-4b-q8
+    image_size: 1024
+    image_presets: { fast: flux2-klein-4b-q8, quality: flux2-dev, photoreal: z-image-turbo-q8 }
+    image_edit: realvisxl-lightning
+  - name: gpu-16gb
+    min_vram_gb: 15
+    llm: qwen3:14b
+    llm_ctx: 16384
+    vision: qwen3-vl:8b-instruct
+    stt: { model: large-v3-turbo, device: cuda, compute_type: int8_float16 }
+    image: flux2-klein-4b-q8
+    image_size: 1024
+    image_presets: { fast: flux2-klein-4b-q8, quality: qwen-image, photoreal: z-image-turbo-q8 }
+    image_edit: realvisxl-lightning
   - name: gpu-12gb
     min_vram_gb: 11.5
     llm: qwen3:14b
     llm_ctx: 16384
     vision: qwen3-vl:8b-instruct
     stt: { model: large-v3-turbo, device: cuda, compute_type: int8_float16 }
-    image: sdxl-turbo
+    image: flux2-klein-4b-q8
     image_size: 1024
+    image_presets: { fast: flux2-klein-4b-q8, quality: qwen-image-q3, photoreal: z-image-turbo-q8 }
+    image_edit: realvisxl-lightning
   - name: gpu-8gb
     min_vram_gb: 7.5
     llm: qwen3:8b
     llm_ctx: 12288
     vision: qwen3-vl:4b-instruct
     stt: { model: large-v3-turbo, device: cuda, compute_type: int8_float16 }
-    image: sdxl-turbo
+    image: flux2-klein-4b
     image_size: 768
+    image_presets: { fast: flux2-klein-4b, quality: z-image-turbo, photoreal: realvisxl-lightning }
+    image_edit: realvisxl-lightning
+  - name: gpu-6gb              # RTX 2060 / 3060 laptop / 4050 class
+    min_vram_gb: 5.5
+    llm: qwen3:4b-instruct
+    llm_ctx: 8192
+    llm_num_gpu: 99
+    vision: qwen3-vl:2b-instruct
+    vision_on_cpu: true
+    stt: { model: small, device: cuda, compute_type: int8_float16, cpu_fallback: base }
+    image: dreamshaper-lcm
+    image_size: 768
+    image_presets: { fast: flux2-klein-4b, quality: z-image-turbo, photoreal: realvisxl-lightning }
+    image_edit: dreamshaper-lcm
   - name: gpu-4gb              # GTX 1650 / RTX 3050 laptop class
     min_vram_gb: 3.5
     llm: qwen3:4b-instruct
@@ -41,6 +78,10 @@ profiles:
     stt: { model: small, device: cuda, compute_type: int8_float16, cpu_fallback: base }
     image: dreamshaper-lcm         # 2.1 GB, fits in VRAM; SDXL (7 GB) thrashes RAM/disk on this class of laptop
     image_size: 512
+    # Optional on 4 GB: `max download --images --model flux2-klein-4b` (5.4 GB, runs partly from RAM) and set
+    # photoreal: flux2-klein-4b if `max bench-images` shows it is fast enough for you.
+    image_presets: { fast: dreamshaper-lcm, quality: dreamshaper-lcm, photoreal: realvis-sd15-hyper }
+    image_edit: dreamshaper-lcm
   - name: cpu-only
     min_vram_gb: 0
     llm: qwen3:1.7b
@@ -103,10 +144,92 @@ images:
   idle_shutdown_min: 3         # stop ComfyUI after this many idle minutes (frees VRAM/RAM; follow-up edits stay quick)
   steps: 4
   open_on_laptop: true         # open finished images on the laptop when asked from the laptop mic
-  models:                      # native = training resolution; images are made at that pixel budget
-    dreamshaper-lcm: { file: DreamShaper8_LCM.safetensors, cfg: 1.5, sampler: lcm, scheduler: sgm_uniform, steps: 6, native: 512 }
-    sdxl-turbo: { file: sd_xl_turbo_1.0_fp16.safetensors, cfg: 1.0, sampler: euler_ancestral, scheduler: sgm_uniform, native: 512 }
-    sd-turbo: { file: sd_turbo.safetensors, cfg: 1.0, sampler: euler_ancestral, scheduler: sgm_uniform, native: 512 }
+  # Image models. `downloads` = "<ComfyUI/models subfolder>/<file>": url, used by `max download`.
+  # Checked on Hugging Face 2026-10-19 (sizes = total download, licence from the model card).
+  # Add your own: drop the file in ComfyUI/models/..., add an entry here, point a preset at it.
+  models:
+    # ---- SD 1.5 (2 GB, fits a 4 GB GPU) ----
+    dreamshaper-lcm:           # creativeml-openrail-m. Fast all-rounder, 6 LCM steps.
+      { file: DreamShaper8_LCM.safetensors, arch: sd15, cfg: 1.5, sampler: lcm, scheduler: sgm_uniform, steps: 6, native: 512, size_gb: 2.1,
+        license: creativeml-openrail-m,
+        downloads: { checkpoints/DreamShaper8_LCM.safetensors: "https://huggingface.co/Lykon/dreamshaper-8-lcm/resolve/main/DreamShaper8_LCM.safetensors" } }
+    realvis-sd15-hyper:        # Realistic Vision V6.0 B1 (photographic SD1.5) + Hyper-SD 8-step CFG LoRA + ft-MSE VAE
+      { file: Realistic_Vision_V6.0_NV_B1_fp16.safetensors, arch: sd15, cfg: 5.0, sampler: euler, scheduler: sgm_uniform, steps: 8,
+        native: 512, lora: Hyper-SD15-8steps-CFG-lora.safetensors, lora_strength: 1.0, vae: vae-ft-mse-840000-ema-pruned.safetensors,
+        size_gb: 2.7, license: "creativeml-openrail-m (Hyper-SD LoRA card states no licence)",
+        negative: "cartoon, painting, illustration, 3d render, cgi, deformed, disfigured, bad anatomy, extra fingers, blurry, low quality, watermark, text",
+        downloads: {
+          checkpoints/Realistic_Vision_V6.0_NV_B1_fp16.safetensors: "https://huggingface.co/SG161222/Realistic_Vision_V6.0_B1_noVAE/resolve/main/Realistic_Vision_V6.0_NV_B1_fp16.safetensors",
+          loras/Hyper-SD15-8steps-CFG-lora.safetensors: "https://huggingface.co/ByteDance/Hyper-SD/resolve/main/Hyper-SD15-8steps-CFG-lora.safetensors",
+          vae/vae-ft-mse-840000-ema-pruned.safetensors: "https://huggingface.co/stabilityai/sd-vae-ft-mse-original/resolve/main/vae-ft-mse-840000-ema-pruned.safetensors" } }
+    sd-turbo:
+      { file: sd_turbo.safetensors, arch: sd15, cfg: 1.0, sampler: euler_ancestral, scheduler: sgm_uniform, native: 512, size_gb: 5.2,
+        downloads: { checkpoints/sd_turbo.safetensors: "https://huggingface.co/stabilityai/sd-turbo/resolve/main/sd_turbo.safetensors" } }
+    # ---- SDXL (7 GB; 8 GB GPU, or 6 GB with --lowvram) ----
+    sdxl-turbo:
+      { file: sd_xl_turbo_1.0_fp16.safetensors, arch: sdxl, cfg: 1.0, sampler: euler_ancestral, scheduler: sgm_uniform, native: 512, size_gb: 6.9,
+        downloads: { checkpoints/sd_xl_turbo_1.0_fp16.safetensors: "https://huggingface.co/stabilityai/sdxl-turbo/resolve/main/sd_xl_turbo_1.0_fp16.safetensors" } }
+    realvisxl-lightning:       # RealVisXL V5.0 Lightning (openrail++): photoreal SDXL, 5-6 steps
+      { file: RealVisXL_V5.0_Lightning_fp16.safetensors, arch: sdxl, cfg: 1.5, sampler: dpmpp_sde, scheduler: karras, steps: 6, native: 1024,
+        size_gb: 6.9, license: openrail++,
+        negative: "cartoon, painting, illustration, 3d render, deformed, bad anatomy, blurry, low quality, watermark, text",
+        downloads: { checkpoints/RealVisXL_V5.0_Lightning_fp16.safetensors: "https://huggingface.co/SG161222/RealVisXL_V5.0_Lightning/resolve/main/RealVisXL_V5.0_Lightning_fp16.safetensors" } }
+    # ---- new-generation models (need the ComfyUI-GGUF node for .gguf files) ----
+    flux2-klein-4b:            # FLUX.2 [klein] 4B distilled (Apache-2.0), Q4 GGUF + Qwen3-4B Q4 text encoder. 4 steps.
+      { file: flux-2-klein-4b-Q4_K_M.gguf, arch: flux2, clip: Qwen3-4B-Q4_K_M.gguf, clip_type: flux2, vae: flux2-vae.safetensors,
+        cfg: 1.0, sampler: euler, steps: 4, native: 768, size_gb: 5.4, license: apache-2.0,
+        downloads: {
+          diffusion_models/flux-2-klein-4b-Q4_K_M.gguf: "https://huggingface.co/unsloth/FLUX.2-klein-4B-GGUF/resolve/main/flux-2-klein-4b-Q4_K_M.gguf",
+          text_encoders/Qwen3-4B-Q4_K_M.gguf: "https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf",
+          vae/flux2-vae.safetensors: "https://huggingface.co/Comfy-Org/flux2-dev/resolve/main/split_files/vae/flux2-vae.safetensors" } }
+    flux2-klein-4b-q8:         # same, Q8 (near-lossless) for 8 GB+
+      { file: flux-2-klein-4b-Q8_0.gguf, arch: flux2, clip: Qwen3-4B-Q8_0.gguf, clip_type: flux2, vae: flux2-vae.safetensors,
+        cfg: 1.0, sampler: euler, steps: 4, native: 1024, size_gb: 8.9, license: apache-2.0,
+        downloads: {
+          diffusion_models/flux-2-klein-4b-Q8_0.gguf: "https://huggingface.co/unsloth/FLUX.2-klein-4B-GGUF/resolve/main/flux-2-klein-4b-Q8_0.gguf",
+          text_encoders/Qwen3-4B-Q8_0.gguf: "https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q8_0.gguf",
+          vae/flux2-vae.safetensors: "https://huggingface.co/Comfy-Org/flux2-dev/resolve/main/split_files/vae/flux2-vae.safetensors" } }
+    z-image-turbo:             # Z-Image Turbo (Tongyi-MAI, Apache-2.0), Q4 GGUF: excellent photoreal, 8 steps
+      { file: z-image-turbo-Q4_K_M.gguf, arch: zimage, clip: Qwen3-4B-Q4_K_M.gguf, clip_type: lumina2, vae: ae.safetensors,
+        cfg: 1.0, sampler: res_multistep, scheduler: simple, steps: 8, shift: 3.0, native: 1024, size_gb: 7.9, license: apache-2.0,
+        downloads: {
+          diffusion_models/z-image-turbo-Q4_K_M.gguf: "https://huggingface.co/unsloth/Z-Image-Turbo-GGUF/resolve/main/z-image-turbo-Q4_K_M.gguf",
+          text_encoders/Qwen3-4B-Q4_K_M.gguf: "https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf",
+          vae/ae.safetensors: "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors" } }
+    z-image-turbo-q8:
+      { file: z-image-turbo-Q8_0.gguf, arch: zimage, clip: Qwen3-4B-Q8_0.gguf, clip_type: lumina2, vae: ae.safetensors,
+        cfg: 1.0, sampler: res_multistep, scheduler: simple, steps: 8, shift: 3.0, native: 1024, size_gb: 11.8, license: apache-2.0,
+        downloads: {
+          diffusion_models/z-image-turbo-Q8_0.gguf: "https://huggingface.co/unsloth/Z-Image-Turbo-GGUF/resolve/main/z-image-turbo-Q8_0.gguf",
+          text_encoders/Qwen3-4B-Q8_0.gguf: "https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q8_0.gguf",
+          vae/ae.safetensors: "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors" } }
+    qwen-image:                # Qwen-Image 20B (Apache-2.0), Q4 GGUF + Lightning 8-step LoRA; best text rendering. 16 GB GPU.
+      { file: qwen-image-Q4_K_M.gguf, arch: qwen_image, clip: qwen_2.5_vl_7b_fp8_scaled.safetensors, clip_type: qwen_image,
+        vae: qwen_image_vae.safetensors, lora: Qwen-Image-Lightning-8steps-V2.0-bf16.safetensors, lora_strength: 1.0,
+        cfg: 1.0, sampler: euler, scheduler: simple, steps: 8, shift: 3.1, native: 1328, size_gb: 23.6, license: apache-2.0,
+        downloads: {
+          diffusion_models/qwen-image-Q4_K_M.gguf: "https://huggingface.co/city96/Qwen-Image-gguf/resolve/main/qwen-image-Q4_K_M.gguf",
+          text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors: "https://huggingface.co/Comfy-Org/Qwen-Image_ComfyUI/resolve/main/split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors",
+          vae/qwen_image_vae.safetensors: "https://huggingface.co/Comfy-Org/Qwen-Image_ComfyUI/resolve/main/split_files/vae/qwen_image_vae.safetensors",
+          loras/Qwen-Image-Lightning-8steps-V2.0-bf16.safetensors: "https://huggingface.co/lightx2v/Qwen-Image-Lightning/resolve/main/Qwen-Image-Lightning-8steps-V2.0-bf16.safetensors" } }
+    qwen-image-q3:             # same at Q3 for 12 GB
+      { file: qwen-image-Q3_K_M.gguf, arch: qwen_image, clip: qwen_2.5_vl_7b_fp8_scaled.safetensors, clip_type: qwen_image,
+        vae: qwen_image_vae.safetensors, lora: Qwen-Image-Lightning-8steps-V2.0-bf16.safetensors, lora_strength: 1.0,
+        cfg: 1.0, sampler: euler, scheduler: simple, steps: 8, shift: 3.1, native: 1328, size_gb: 20.2, license: apache-2.0,
+        downloads: {
+          diffusion_models/qwen-image-Q3_K_M.gguf: "https://huggingface.co/city96/Qwen-Image-gguf/resolve/main/qwen-image-Q3_K_M.gguf",
+          text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors: "https://huggingface.co/Comfy-Org/Qwen-Image_ComfyUI/resolve/main/split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors",
+          vae/qwen_image_vae.safetensors: "https://huggingface.co/Comfy-Org/Qwen-Image_ComfyUI/resolve/main/split_files/vae/qwen_image_vae.safetensors",
+          loras/Qwen-Image-Lightning-8steps-V2.0-bf16.safetensors: "https://huggingface.co/lightx2v/Qwen-Image-Lightning/resolve/main/Qwen-Image-Lightning-8steps-V2.0-bf16.safetensors" } }
+    flux2-dev:                 # FLUX.2 [dev] 32B (non-commercial licence), Q4 GGUF + Mistral-3 fp8 text encoder + Turbo LoRA (8 steps).
+      { file: flux2-dev-Q4_K_M.gguf, arch: flux2_dev, clip: mistral_3_small_flux2_fp8.safetensors, clip_type: flux2,
+        vae: flux2-vae.safetensors, lora: Flux_2-Turbo-LoRA_comfyui.safetensors, lora_strength: 1.0, guidance: 4.0,
+        cfg: 1.0, sampler: euler, steps: 8, native: 1024, size_gb: 41.1, license: "FLUX.2 [dev] Non-Commercial",
+        downloads: {
+          diffusion_models/flux2-dev-Q4_K_M.gguf: "https://huggingface.co/unsloth/FLUX.2-dev-GGUF/resolve/main/flux2-dev-Q4_K_M.gguf",
+          text_encoders/mistral_3_small_flux2_fp8.safetensors: "https://huggingface.co/Comfy-Org/flux2-dev/resolve/main/split_files/text_encoders/mistral_3_small_flux2_fp8.safetensors",
+          vae/flux2-vae.safetensors: "https://huggingface.co/Comfy-Org/flux2-dev/resolve/main/split_files/vae/flux2-vae.safetensors",
+          loras/Flux_2-Turbo-LoRA_comfyui.safetensors: "https://huggingface.co/Comfy-Org/flux2-dev/resolve/main/split_files/loras/Flux_2-Turbo-LoRA_comfyui.safetensors" } }
 
   # Presets -> workflow template in /workflows + model. A profile can override the model per preset
   # with `image_presets: { photoreal: some-model }`. Empty model = the profile's `image`.
@@ -122,7 +245,8 @@ images:
   cloud_requires_online: true
   enhance_default: false       # "Enhance prompt" toggle default
   max_batch: 4
-  upscale_model: ""            # e.g. 4x-UltraSharp.pth in ComfyUI/models/upscale_models ("" = Lanczos + refine)
+  upscale_model: RealESRGAN_x2plus.pth   # HD button: 2x ESRGAN (BSD-3) + light refine; "" = Lanczos + refine
+  upscale_url: "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth"
   local:
     start_timeout_s: 240       # ComfyUI boot + model load; longer -> fall back
     generate_timeout_s: 300    # one image; longer -> fall back

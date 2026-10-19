@@ -12,11 +12,6 @@ from core.config import Config, get_config
 
 KOKORO_BASE = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
 VAD_URL = "https://raw.githubusercontent.com/snakers4/silero-vad/master/src/silero_vad/data/silero_vad.onnx"
-IMAGE_URLS = {
-    "sd_xl_turbo_1.0_fp16.safetensors": "https://huggingface.co/stabilityai/sdxl-turbo/resolve/main/sd_xl_turbo_1.0_fp16.safetensors",
-    "sd_turbo.safetensors": "https://huggingface.co/stabilityai/sd-turbo/resolve/main/sd_turbo.safetensors",
-    "DreamShaper8_LCM.safetensors": "https://huggingface.co/Lykon/dreamshaper-8-lcm/resolve/main/DreamShaper8_LCM.safetensors",
-}
 
 
 def _fmt(n: float) -> str:
@@ -119,38 +114,45 @@ def whisper_download(cfg: Config, name: str) -> bool:
         return False
 
 
-def run(skip_images: bool = False, skip_ollama: bool = False) -> int:
+def run(skip_images: bool = False, skip_ollama: bool = False, image_models: list[str] | None = None,
+        images_only: bool = False) -> int:
     cfg = get_config()
     cfg.ensure_dirs()
     prof = cfg.active_profile()
     print(f"Profile: {prof.name}\n")
     ok = True
 
+    if images_only:
+        skip_ollama = True
     if not skip_ollama:
         print("Brain / vision / memory models (Ollama)")
         for m in dict.fromkeys([prof.llm, cfg.llm.fallback_model, prof.vision, cfg.llm.embed_model]):
             ok &= ollama_pull(cfg, m)
 
-    print("\nSpeech models")
-    ok &= whisper_download(cfg, prof.stt.model)
-    if prof.stt.cpu_fallback and prof.stt.cpu_fallback != prof.stt.model:
-        ok &= whisper_download(cfg, prof.stt.cpu_fallback)
-    if cfg.voice.wake_model != prof.stt.model:
-        ok &= whisper_download(cfg, cfg.voice.wake_model)
-    ok &= download_file(KOKORO_BASE + cfg.voice.tts_model, cfg.models_dir / "kokoro" / cfg.voice.tts_model)
-    ok &= download_file(KOKORO_BASE + "voices-v1.0.bin", cfg.models_dir / "kokoro" / "voices-v1.0.bin")
-    ok &= download_file(VAD_URL, cfg.models_dir / "vad" / "silero_vad.onnx")
+    if not images_only:
+        print("\nSpeech models")
+        ok &= whisper_download(cfg, prof.stt.model)
+        if prof.stt.cpu_fallback and prof.stt.cpu_fallback != prof.stt.model:
+            ok &= whisper_download(cfg, prof.stt.cpu_fallback)
+        if cfg.voice.wake_model != prof.stt.model:
+            ok &= whisper_download(cfg, cfg.voice.wake_model)
+        ok &= download_file(KOKORO_BASE + cfg.voice.tts_model, cfg.models_dir / "kokoro" / cfg.voice.tts_model)
+        ok &= download_file(KOKORO_BASE + "voices-v1.0.bin", cfg.models_dir / "kokoro" / "voices-v1.0.bin")
+        ok &= download_file(VAD_URL, cfg.models_dir / "vad" / "silero_vad.onnx")
 
     if not skip_images:
-        print("\nImage model (ComfyUI)")
-        im = cfg.images.models.get(prof.image)
-        if im is None:
-            print(f"  [err]  image model '{prof.image}' not in config.images.models")
+        from core.downloads_images import GGUF_NODE_REPO, needs_gguf, plan
+
+        print("\nImage models (ComfyUI)")
+        items, problems = plan(cfg, prof, image_models)
+        for msg in problems:
+            print(f"  [err]  {msg}")
             ok = False
-        elif im.file not in IMAGE_URLS:
-            print(f"  [skip] {im.file}: no known URL, place it in ComfyUI/models/checkpoints manually")
-        else:
-            ok &= download_file(IMAGE_URLS[im.file], cfg.comfy_dir / "models" / "checkpoints" / im.file)
+        for label, url, dest in items:
+            ok &= download_file(url, dest, label)
+        if needs_gguf(cfg, prof, image_models) and not (cfg.comfy_dir / "custom_nodes" / "ComfyUI-GGUF").exists():
+            print(f"  [warn] GGUF models need the ComfyUI-GGUF node: run setup\\install.ps1 (or git clone "
+                  f"{GGUF_NODE_REPO} into ComfyUI/custom_nodes)")
 
     print("\nDone." if ok else "\nSome downloads failed - re-run to resume.")
     return 0 if ok else 1

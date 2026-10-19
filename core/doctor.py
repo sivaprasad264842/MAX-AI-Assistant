@@ -152,10 +152,29 @@ def run_checks(cfg: Config) -> list[Check]:
     py = comfy / ".venv" / "Scripts" / "python.exe"
     add(Check("ComfyUI", "ok" if (comfy / "main.py").exists() and py.exists() else "fail", str(comfy),
               "setup\\install.ps1 (installs ComfyUI + CUDA PyTorch)"))
-    im = cfg.images.models.get(prof.image)
-    if im:
-        ck = comfy / "models" / "checkpoints" / im.file
-        add(Check("Image model", "ok" if ck.exists() else "fail", im.file, "max download"))
+    from core.downloads_images import needed_models
+
+    for key in needed_models(cfg, prof):
+        im = cfg.images.models.get(key)
+        if im is None:
+            add(Check(f"Image model {key}", "fail", "not in config.yaml images.models", "fix the profile's image_presets"))
+            continue
+        miss = []
+        for rel in im.downloads or {f"checkpoints/{im.file}": ""}:
+            if not (comfy / "models" / rel).exists():
+                miss.append(rel.split("/")[-1])
+        used = ", ".join(n for n, k in prof.image_presets.items() if k == key) or "edits/HD"
+        add(Check(f"Image model {key}", "fail" if miss else "ok", f"{used}" + (f" - missing {', '.join(miss)}" if miss else ""),
+                  f"max download --images --model {key}"))
+        if im.needs_gguf and not (comfy / "custom_nodes" / "ComfyUI-GGUF").exists():
+            add(Check("ComfyUI-GGUF node", "fail", f"needed by {key}", "setup\\install.ps1"))
+    if cfg.images.upscale_model:
+        up = comfy / "models" / "upscale_models" / cfg.images.upscale_model
+        add(Check("HD upscaler", "ok" if up.exists() else "warn", cfg.images.upscale_model,
+                  "" if up.exists() else "max download --images (HD still works with Lanczos without it)"))
+    for name, pc in (("Pollinations key", cfg.images.pollinations), ("Hugging Face token", cfg.images.huggingface)):
+        add(Check(name, "ok" if pc.api_key else "warn", "set" if pc.api_key else f"no {pc.key_env} (cloud fallback off)",
+                  "" if pc.api_key else "optional: add it to .env"))
     try:
         httpx.get(f"{cfg.images.comfy_url}/system_stats", timeout=2)
         add(Check("ComfyUI server", "ok", "running"))
