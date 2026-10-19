@@ -22,6 +22,7 @@ from gen.types import ContentBlocked, GenRequest, GenResult, ProgressFn, Provide
 
 log = logging.getLogger("max.images")
 PROVIDER_CHOICES = ("auto", "local", "cloud")
+LABELS = {"local": "this laptop"}
 
 
 class ImageService:
@@ -58,7 +59,7 @@ class ImageService:
         for n in names:
             p = self.providers[n]
             if choice == "auto" and not p.is_local and self.cloud_requires_online and not self.is_online():
-                notes.append(f"{n}: skipped (MAX is in offline mode)")
+                notes.append(f"{n} skipped (MAX is in offline mode)")
                 continue
             out.append(p)
         return out, notes
@@ -93,7 +94,7 @@ class ImageService:
             except ContentBlocked:
                 raise
             except ProviderError as e:
-                attempts.append(str(e))
+                attempts.append(f"{LABELS.get(p.name, p.name)} {e.message}" if p.name in LABELS else str(e))
                 log.warning("image provider %s failed (%s): %s", p.name, e.kind, e.message)
                 if not e.should_fallback:
                     raise

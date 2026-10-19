@@ -15,6 +15,11 @@ from gen.types import GenRequest, GenResult, ProgressFn, ProviderError
 
 log = logging.getLogger("max.img.local")
 
+_FRIENDLY = {
+    "oom": "ran out of GPU memory (try Fast, a smaller shape or 1 image, or close other GPU apps)",
+    "crashed": "ComfyUI crashed, usually out of memory (see logs/comfyui.log)",
+    "timeout": "was too slow (images.local.generate_timeout_s)",
+}
 _KIND = {"not_installed": "not_configured", "start_failed": "unavailable", "crashed": "crashed", "oom": "oom",
          "timeout": "timeout", "rejected": "rejected", "server": "server", "cancelled": "cancelled"}
 
@@ -172,7 +177,8 @@ class LocalComfyProvider:
                         n["inputs"]["image"] = image_name
             images = await self.comfy.execute(wf, progress, timeout=self.cfg.local.generate_timeout_s)
         except ComfyError as e:
-            raise ProviderError(self.name, _KIND.get(e.kind, "server"), str(e)) from e
+            kind = _KIND.get(e.kind, "server")
+            raise ProviderError(self.name, kind, _FRIENDLY.get(kind, str(e))) from e
         except templates.TemplateError as e:
             raise ProviderError(self.name, "rejected", f"workflow problem: {e}") from e
         from PIL import Image

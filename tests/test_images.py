@@ -143,7 +143,7 @@ async def test_falls_back_in_order_and_records_attempts():
     a, b, c = FakeProvider("local", True, fail="oom"), FakeProvider("pollinations", ok=False), FakeProvider("hf")
     r = await svc(a, b, c).generate(GenRequest("a cat"))
     assert r.provider == "hf" and r.seed > 0 and a.calls and not b.calls
-    assert "local: oom happened" in r.extra["attempts"][0] and "no key" in r.extra["attempts"][1]
+    assert r.extra["attempts"][0] == "this laptop oom happened" and "no key" in r.extra["attempts"][1]
 
 
 async def test_offline_mode_never_uses_cloud_in_auto():
@@ -444,3 +444,50 @@ async def test_job_uses_enhanced_prompt_and_rechecks_it(max_app):
     max_app.enhance_prompt = sneaky
     job = await run_job(max_app, await max_app.jobs.submit("a girl", device="phone", enhance=True))
     assert job.status == "error" and "minors" in job.error and len(fake.calls) == 1
+
+
+# ---- Phase 4: HTTP API ------------------------------------------------------------------------
+def test_image_http_api(cfg, monkeypatch):
+    import time as _t
+
+    from fastapi.testclient import TestClient
+
+    from core.app import Max
+    from core.server import create_app
+
+    app = Max(cfg, with_voice=False)
+
+    async def no_warm(*a, **k):
+        return None
+    monkeypatch.setattr(app.ollama, "warm", no_warm)
+    app.schedule_brain_warmup = lambda: None
+    fake = FakeProvider("local", True)
+    app.images = svc(fake, FakeProvider("pollinations", ok=False), online=False)
+    tok = app.devices.add("ipad")
+    h = {"Authorization": f"Bearer {tok}"}
+    with TestClient(create_app(app)) as c:
+        assert c.get("/api/images/options").status_code == 401           # token required
+        o = c.get("/api/images/options", headers=h).json()
+        assert o["presets"] == ["fast", "quality", "photoreal"] and o["providers"][1]["configured"] is False
+        r = c.post("/api/images/generate", headers=h, json={"prompt": "naked kids"})
+        assert r.status_code == 400 and "minors" in r.json()["detail"] and not fake.calls
+        r = c.post("/api/images/generate", headers=h, json={"prompt": "a koi pond", "preset": "photoreal",
+                                                            "aspect": "9:16", "count": 2, "seed": 77})
+        assert r.status_code == 200 and r.json()["count"] == 2 and r.json()["device"] == "ipad"
+        jid = r.json()["id"]
+        for _ in range(100):
+            j = next(x for x in c.get("/api/jobs", headers=h).json() if x["id"] == jid)
+            if j["status"] == "done":
+                break
+            _t.sleep(0.02)
+        assert j["status"] == "done" and j["seeds"] == [77, 78] and len(j["urls"]) == 2
+        assert fake.calls[0].height > fake.calls[0].width
+        name = j["files"][0]
+        assert c.get(j["urls"][0], headers=h).status_code == 200
+        r = c.post(f"/api/images/{name}/variation", headers=h, json={})
+        assert r.status_code == 200 and r.json()["kind"] == "variation"
+        assert c.post("/api/images/nope.png/upscale", headers=h).status_code == 404
+        assert c.post("/api/jobs/zzz/cancel", headers=h).json() == {"ok": False}
+        gal = c.get("/api/gallery", headers=h).json()
+        assert gal[0]["provider"] == "local"
+    app.store.close()

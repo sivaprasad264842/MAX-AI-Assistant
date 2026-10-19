@@ -25,12 +25,26 @@ They can be chained with "and" / "then".
 | "Make a note: buy milk and eggs" | saved to `D:\MAX\notes` |
 | "Type 'see you at 5' " | types into the focused window |
 | "Run my morning script" | runs `scripts\morning.ps1` (allowlisted folder) |
-| "Make an image of a red fox in snow, watercolour" | background job, MAX announces it, see Gallery |
+| "Make an image of a red fox in snow, watercolour" | background job, MAX announces it, see Images |
+| "Generate 4 photoreal images of a lighthouse, 16:9" | batch of 4, Photoreal preset, wide |
+| "Make a quality image of an old library and enhance the prompt" | Quality preset + prompt enhancer |
+| "Generate an image of a koi pond using the cloud" | skips the laptop GPU (Pollinations / HF) |
 | "Make it night time" | edits the latest image |
 | "Remember that my sister's name is Anu" / "What do you know about me?" / "Forget my sister" | long-term memory |
 | "Go online" / "Go offline" | switch modes |
 | Phone: "Turn on the flashlight", "Open WhatsApp" | phone actions (tap the card) |
 | iPad: "Set a timer for 10 minutes" | runs the *Max Timer* shortcut |
+
+## Images
+
+The **Images** tab has the full controls: preset (**Fast** / **Quality** / **Photoreal**), shape, 1–4 images,
+engine (**Auto** / **This laptop** / **Cloud**), negative prompt, seed (+ "Reuse last seed"), and
+**Enhance prompt** (MAX's own LLM rewrites a short idea into a detailed prompt; the final prompt is shown).
+Jobs show a live progress bar and a **Cancel** button, in the Images tab and in the chat of the device that
+asked. Tap an image for its prompt, seed, model, engine and time, then **Variation** (same prompt, new
+seed), **HD** (2× upscale on the laptop), **Use settings**, **Edit**, **Share**, **Download** or **Delete**.
+Every image is saved in `D:\MAX\media\images` with a `.json` file next to it holding all its settings.
+Details, models per GPU and adding models: [IMAGES.md](IMAGES.md).
 
 ## Safety
 

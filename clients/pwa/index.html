@@ -41,7 +41,7 @@
       </div>
       <nav class="views">
         <button class="view-btn active" data-view="chat"><svg viewBox="0 0 24 24" class="ic"><path d="M4 5h16v11H8l-4 4z"/></svg>Chat</button>
-        <button class="view-btn" data-view="gallery"><svg viewBox="0 0 24 24" class="ic"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="m4 17 5-5 4 4 3-3 4 4"/><circle cx="15.5" cy="9" r="1.4"/></svg>Gallery</button>
+        <button class="view-btn" data-view="gallery"><svg viewBox="0 0 24 24" class="ic"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="m4 17 5-5 4 4 3-3 4 4"/><circle cx="15.5" cy="9" r="1.4"/></svg>Images</button>
         <button class="view-btn" data-view="memory"><svg viewBox="0 0 24 24" class="ic"><path d="M12 4a6 6 0 0 0-3.5 10.9V18h7v-3.1A6 6 0 0 0 12 4zM9.5 21h5"/></svg>Memory</button>
         <button class="view-btn" data-view="activity"><svg viewBox="0 0 24 24" class="ic"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Activity</button>
       </nav>
@@ -100,12 +100,43 @@
       <!-- Gallery -->
       <section id="view-gallery" class="view pad" hidden>
         <div class="view-head">
-          <h2>Gallery</h2>
+          <h2>Images</h2>
           <button id="gallery-upload" class="btn ghost small">Upload photo</button>
         </div>
+        <form id="img-form" class="img-form" autocomplete="off">
+          <textarea id="img-prompt" rows="2" placeholder="Describe the image…" aria-label="Image prompt"></textarea>
+          <div class="img-row">
+            <div id="img-preset" class="seg" role="radiogroup" aria-label="Preset">
+              <button type="button" data-v="fast" role="radio">Fast</button>
+              <button type="button" data-v="quality" role="radio">Quality</button>
+              <button type="button" data-v="photoreal" role="radio">Photoreal</button>
+            </div>
+            <label class="sel"><span>Shape</span><select id="img-aspect" aria-label="Aspect ratio">
+              <option value="1:1">1:1</option><option value="4:3">4:3</option><option value="3:4">3:4</option>
+              <option value="3:2">3:2</option><option value="2:3">2:3</option><option value="16:9">16:9</option>
+              <option value="9:16">9:16</option></select></label>
+            <label class="sel"><span>Images</span><select id="img-count" aria-label="Number of images">
+              <option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+            <label class="sel"><span>Engine</span><select id="img-provider" aria-label="Provider">
+              <option value="auto">Auto</option><option value="local">This laptop</option><option value="cloud">Cloud</option></select></label>
+          </div>
+          <details class="img-more">
+            <summary>More options</summary>
+            <input id="img-negative" placeholder="Avoid… (negative prompt, optional)" aria-label="Negative prompt">
+            <div class="img-row">
+              <input id="img-seed" type="number" min="0" step="1" inputmode="numeric" placeholder="Seed (random)" aria-label="Seed">
+              <label class="check"><input type="checkbox" id="img-reuse"> Reuse last seed</label>
+            </div>
+          </details>
+          <div class="img-row end">
+            <label class="check"><input type="checkbox" id="img-enhance" class="switch"> Enhance prompt</label>
+            <button id="img-go" class="btn primary" type="submit" disabled>Generate</button>
+          </div>
+          <p id="img-providers" class="img-providers"></p>
+        </form>
         <div id="jobs" class="jobs"></div>
         <div id="gallery" class="gallery"></div>
-        <p id="gallery-empty" class="muted center" hidden>No images yet. Ask MAX to make one.</p>
+        <p id="gallery-empty" class="muted center" hidden>No images yet. Describe one above, or say “Hey Max, generate an image of…”.</p>
       </section>
 
       <!-- Memory -->
@@ -162,8 +193,13 @@
     <div class="lightbox-card">
       <img id="lb-img" alt="">
       <p id="lb-prompt" class="muted"></p>
+      <p id="lb-final" class="lb-final" hidden></p>
+      <p id="lb-meta" class="lb-meta"></p>
       <div class="modal-actions">
         <button id="lb-delete" class="btn ghost">Delete</button>
+        <button id="lb-variation" class="btn ghost" title="Same prompt, new seed">Variation</button>
+        <button id="lb-hd" class="btn ghost" title="2× upscale on this laptop">HD</button>
+        <button id="lb-reuse" class="btn ghost" title="Copy prompt, preset and seed into the form">Use settings</button>
         <button id="lb-edit" class="btn ghost">Edit</button>
         <button id="lb-share" class="btn ghost">Share</button>
         <a id="lb-download" class="btn ghost" download>Download</a>

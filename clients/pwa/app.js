@@ -133,7 +133,7 @@ function handle(ev) {
     case "stop_audio": player.stop(); break;
     case "client_action": clientAction(ev.action); break;
     case "job": onJob(ev.job); break;
-    case "mode": setMode(ev.mode); break;
+    case "mode": setMode(ev.mode); if (S.view === "gallery") loadImageOptions(); break;
   }
 }
 
@@ -327,47 +327,151 @@ async function shareUrl(url) {
   else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); }
 }
 
-// ---------- gallery ----------
+// ---------- images: jobs, studio, gallery ----------
 const jobs = new Map();
+const jobCards = new Map();   // job id -> chat card (jobs started from this device)
+const PROVIDER_NAMES = { local: "this laptop", pollinations: "Pollinations (cloud)", huggingface: "Hugging Face (cloud)" };
+const providerName = (p) => PROVIDER_NAMES[p] || p || "";
+
+function jobView(j) {
+  const card = el("div", "jobcard " + j.status);
+  const top = el("div", "top");
+  const label = j.kind === "upscale" ? "HD upscale" : j.kind === "variation" ? "Variation" : j.kind === "edit" ? "Edit" : (j.count > 1 ? `${j.count} images` : "Image");
+  top.append(el("b", null, label), el("span", "grow muted", j.prompt || j.source || ""));
+  if (j.status === "queued" || j.status === "running") {
+    const c = el("button", "btn ghost small", "Cancel");
+    c.onclick = () => api(`/api/jobs/${j.id}/cancel`, { method: "POST" }).catch(() => send({ type: "cancel_job", id: j.id }));
+    top.append(c);
+  }
+  card.append(top);
+  if (j.status === "queued" || j.status === "running") {
+    const bar = el("div", "bar" + (j.progress > 0 ? "" : " indet")); const i = el("i"); i.style.width = `${Math.round((j.progress || 0) * 100)}%`;
+    bar.append(i); card.append(bar);
+    card.append(el("div", "stage", j.status === "queued" ? (j.ahead ? `Queued (${j.ahead} ahead)` : "Queued") : (j.stage || "Working")));
+  } else if (j.status === "error") {
+    card.append(el("div", "stage", j.error || "Failed"));
+  } else if (j.status === "cancelled") {
+    card.append(el("div", "stage", "Cancelled"));
+  }
+  if (j.final_prompt && j.final_prompt !== j.prompt && j.enhance) card.append(el("div", "final", "Enhanced: " + j.final_prompt));
+  return card;
+}
+
+function mediaCard(j) {
+  const c = el("div", "card media"); const grid = el("div", "imgs");
+  (j.files || [j.file]).forEach((f, i) => {
+    const url = (j.urls || [j.url])[i]; const img = el("img"); img.src = url; img.alt = j.prompt; img.loading = "lazy";
+    img.onclick = () => openLightboxByName(f, { file: f, url, prompt: j.prompt, final_prompt: j.final_prompt, seed: (j.seeds || [])[i], provider: j.provider, model: j.model, preset: j.preset });
+    grid.append(img);
+  });
+  c.append(grid, el("figcaption", null, `${providerName(j.provider)} · ${j.model || ""} · seed ${(j.seeds || []).join(", ")}`));
+  return c;
+}
+
 function onJob(job) {
   jobs.set(job.id, job);
   renderJobs();
+  const mine = job.device === S.device;
+  if (mine) {
+    let card = jobCards.get(job.id);
+    if (job.status === "done") {
+      const m = mediaCard(job);
+      if (card) card.replaceWith(m); else { hideEmpty(); msgs().append(m); }
+      jobCards.delete(job.id); scrollDown(true);
+      if (job.seeds?.length) { S.lastSeed = job.seeds[0]; if ($("#img-reuse").checked) $("#img-seed").value = S.lastSeed; }
+    } else {
+      const v = jobView(job);
+      if (card) card.replaceWith(v); else { hideEmpty(); msgs().append(v); scrollDown(true); }
+      jobCards.set(job.id, v);
+      if (job.status !== "queued" && job.status !== "running") jobCards.delete(job.id);
+    }
+  }
   if (job.status === "done") {
     if (S.view === "gallery") loadGallery();
-    if (job.device === S.device) {
-      const c = el("div", "card media"); const img = el("img"); img.src = job.url; img.alt = job.prompt; img.loading = "lazy";
-      img.onclick = () => openLightbox({ file: job.file, url: job.url, prompt: job.prompt });
-      c.append(img); hideEmpty(); msgs().append(c); scrollDown(true);
-    }
-    setTimeout(() => { jobs.delete(job.id); renderJobs(); }, 4000);
-  } else if (job.status === "error") {
-    toast("Image failed: " + (job.error || "unknown"), true);
-    setTimeout(() => { jobs.delete(job.id); renderJobs(); }, 8000);
+    setTimeout(() => { jobs.delete(job.id); renderJobs(); }, 2500);
+  } else if (job.status === "error" || job.status === "cancelled") {
+    // the job card already shows the reason in Images (and in chat for this device's jobs)
+    if (job.status === "error" && !mine && S.view !== "gallery") toast("Image failed: " + (job.error || "unknown"), true);
+    setTimeout(() => { jobs.delete(job.id); renderJobs(); }, 10000);
   }
 }
 function renderJobs() {
   const box = $("#jobs"); box.textContent = "";
-  for (const j of jobs.values()) {
-    if (j.status === "done") continue;
-    const row = el("div", "job " + j.status); row.append(el("i"), el("span", null, `${j.status === "queued" ? "Queued" : j.status === "running" ? "Generating" : "Failed"}: ${j.prompt.slice(0, 80)}`));
-    box.append(row);
-  }
+  for (const j of jobs.values()) if (j.status !== "done") box.append(jobView(j));
 }
+
+// studio form
+const studio = { preset: store.get("img.preset", "fast"), options: null };
+function setPreset(v) {
+  studio.preset = v; store.set("img.preset", v);
+  document.querySelectorAll("#img-preset button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.v === v)));
+}
+async function loadImageOptions() {
+  try { studio.options = await api("/api/images/options"); } catch { return; }
+  const o = studio.options; const parts = [];
+  for (const p of o.providers) {
+    const off = !p.local && o.cloud_requires_online && o.mode !== "online";
+    parts.push(`<b>${providerName(p.name)}</b> ${!p.configured ? "not set up" : off ? "only in online mode" : "ready"}`);
+  }
+  $("#img-providers").innerHTML = "Auto tries: " + parts.join(" → ");
+  if (store.get("img.enhance") === null) $("#img-enhance").checked = !!o.enhance_default;
+}
+async function submitImage(e) {
+  e?.preventDefault();
+  const prompt = $("#img-prompt").value.trim(); if (!prompt) return;
+  const seedV = $("#img-seed").value.trim();
+  const body = { prompt, negative: $("#img-negative").value.trim(), preset: studio.preset, aspect: $("#img-aspect").value,
+    count: +$("#img-count").value, provider: $("#img-provider").value, enhance: $("#img-enhance").checked, seed: seedV ? +seedV : 0 };
+  for (const k of ["aspect", "count", "provider", "enhance"]) store.set("img." + k, body[k]);
+  $("#img-go").disabled = true;
+  try { const j = await api("/api/images/generate", { method: "POST", json: body }); onJob(j); }
+  catch (err) { toast(String(err.message).replace(/^\d+ /, "").replace(/^\{"detail":"(.*)"\}$/, "$1"), true); }
+  finally { $("#img-go").disabled = !$("#img-prompt").value.trim(); }
+}
+function restoreStudio() {
+  setPreset(studio.preset);
+  const a = store.get("img.aspect"); if (a) $("#img-aspect").value = a;
+  const c = store.get("img.count"); if (c) $("#img-count").value = String(c);
+  const p = store.get("img.provider"); if (p) $("#img-provider").value = p;
+  const en = store.get("img.enhance"); if (en !== null) $("#img-enhance").checked = !!en;
+}
+
 async function loadGallery() {
   let list = [];
   try { list = await api("/api/gallery"); } catch { return; }
+  S.gallery = list;
   const g = $("#gallery"); g.textContent = "";
   $("#gallery-empty").hidden = list.length > 0;
   for (const it of list) {
     const f = el("figure"); const img = el("img"); img.src = it.url; img.alt = it.prompt || it.file; img.loading = "lazy"; img.decoding = "async";
-    f.append(img); f.onclick = () => openLightbox(it); g.append(f);
+    f.append(img);
+    if (it.provider && it.provider !== "local") f.append(el("span", "tag", "cloud"));
+    if (it.kind === "upscale") f.append(el("span", "tag", "HD"));
+    f.onclick = () => openLightbox(it); g.append(f);
   }
+}
+function openLightboxByName(name, fallback) {
+  const it = (S.gallery || []).find((x) => x.file === name);
+  openLightbox(it || fallback);
 }
 function openLightbox(it) {
   S.lightbox = it;
   $("#lb-img").src = it.url; $("#lb-prompt").textContent = it.prompt || "";
+  const fin = it.final_prompt && it.final_prompt !== it.prompt ? it.final_prompt : "";
+  $("#lb-final").hidden = !fin; $("#lb-final").textContent = fin ? "Final prompt: " + fin : "";
+  const meta = [providerName(it.provider), it.model, it.preset, it.seed != null ? `seed ${it.seed}` : "",
+    it.width ? `${it.width}×${it.height}` : "", it.seconds ? `${it.seconds}s` : ""].filter(Boolean);
+  $("#lb-meta").textContent = meta.join(" · ");
   $("#lb-download").href = it.url; $("#lb-download").setAttribute("download", it.file);
+  const generated = !!it.provider;
+  $("#lb-variation").hidden = !generated; $("#lb-reuse").hidden = !generated;
+  $("#lb-hd").hidden = it.kind === "upscale";
   $("#lightbox").hidden = false;
+}
+async function imageAction(path, label) {
+  if (!S.lightbox) return;
+  try { const j = await api(`/api/images/${encodeURIComponent(S.lightbox.file)}/${path}`, { method: "POST", json: path === "variation" ? { provider: $("#img-provider").value } : undefined }); onJob(j); toast(label); $("#lightbox").hidden = true; }
+  catch (err) { toast(String(err.message).replace(/^\d+ /, ""), true); }
 }
 async function uploadPhoto(file) {
   const fd = new FormData(); fd.append("file", file);
@@ -412,8 +516,8 @@ function showView(v) {
   for (const id of ["chat", "gallery", "memory", "activity"]) $(`#view-${id}`).hidden = id !== v;
   document.querySelectorAll(".view-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === v));
   const cur = S.convs.find((c) => c.id === S.convId);
-  $("#title").textContent = v === "chat" ? (cur ? cur.title : "New chat") : v[0].toUpperCase() + v.slice(1);
-  if (v === "gallery") loadGallery();
+  $("#title").textContent = v === "chat" ? (cur ? cur.title : "New chat") : v === "gallery" ? "Images" : v[0].toUpperCase() + v.slice(1);
+  if (v === "gallery") { loadGallery(); loadImageOptions(); }
   if (v === "memory") loadFacts();
   if (v === "activity") loadAudit();
   closeSidebar();
@@ -474,6 +578,22 @@ function bind() {
   };
   $("#activity-refresh").onclick = loadAudit;
   $("#lb-close").onclick = () => ($("#lightbox").hidden = true);
+  $("#img-form").onsubmit = submitImage;
+  $("#img-prompt").oninput = () => ($("#img-go").disabled = !$("#img-prompt").value.trim());
+  $("#img-prompt").onkeydown = (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) submitImage(e); };
+  document.querySelectorAll("#img-preset button").forEach((b) => (b.onclick = () => setPreset(b.dataset.v)));
+  $("#img-reuse").onchange = (e) => { $("#img-seed").value = e.target.checked && S.lastSeed ? S.lastSeed : ""; };
+  $("#img-enhance").onchange = (e) => store.set("img.enhance", e.target.checked);
+  $("#lb-variation").onclick = () => imageAction("variation", "Making a variation…");
+  $("#lb-hd").onclick = () => imageAction("upscale", "Making the HD version…");
+  $("#lb-reuse").onclick = () => {
+    const it = S.lightbox; if (!it) return; $("#lightbox").hidden = true; showView("gallery");
+    $("#img-prompt").value = it.prompt || ""; $("#img-go").disabled = !it.prompt;
+    if (it.preset) setPreset(it.preset);
+    if (it.seed != null) { $("#img-seed").value = it.seed; document.querySelector(".img-more").open = true; }
+    if (it.negative) $("#img-negative").value = it.negative;
+    $("#img-prompt").focus();
+  };
   $("#lightbox").onclick = (e) => { if (e.target.id === "lightbox") $("#lightbox").hidden = true; };
   $("#lb-share").onclick = () => S.lightbox && shareUrl(S.lightbox.url).catch((e) => toast(e.message, true));
   $("#lb-edit").onclick = () => { if (!S.lightbox) return; $("#lightbox").hidden = true; showView("chat"); input.value = `Edit the image ${S.lightbox.file}: `; autosize(); input.focus(); };
@@ -495,6 +615,7 @@ function bind() {
 
 function start() {
   setCookie(S.token);
+  restoreStudio();
   connect();
   refreshConvs().then(() => { if (S.convId) setConv(S.convId, true); });
 }
