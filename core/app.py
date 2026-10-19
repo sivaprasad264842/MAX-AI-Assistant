@@ -17,6 +17,10 @@ from core.config import Config, Profile
 from core.state import OFFLINE, ONLINE, State
 from gen.comfy import Comfy
 from gen.jobs import JobQueue
+from gen.providers.huggingface import HuggingFaceProvider
+from gen.providers.local import LocalComfyProvider
+from gen.providers.pollinations import PollinationsProvider
+from gen.service import ImageService
 from llm.ollama import OllamaClient, OllamaProvider
 from llm.openai_compat import OpenAICompatProvider
 from llm.router import Router
@@ -142,6 +146,14 @@ class Max:
         self.agent = Agent(self)
         self.comfy = Comfy(cfg.images.comfy_url, cfg.comfy_dir, cfg.images.comfy_args, cfg.logs_dir,
                            cfg.images.idle_shutdown_min)
+        ic = cfg.images
+        self.image_providers = [
+            LocalComfyProvider(self.comfy, ic, self.profile, cfg.comfy_dir, before_gpu=self._free_vram_for_images),
+            PollinationsProvider(ic.pollinations),
+            HuggingFaceProvider(ic.huggingface),
+        ]
+        self.images = ImageService(self.image_providers, ic.providers, is_online=lambda: self.state.mode == ONLINE,
+                                   cloud_requires_online=ic.cloud_requires_online, ask=self._safety_ask)
         self.jobs = JobQueue(self)
         self.hub = Hub()
         self.voice = VoiceStack(cfg, self.profile)
@@ -215,6 +227,9 @@ class Max:
         for t in list(self._bg):
             t.cancel()
         await self.comfy.close()
+        for p in self.image_providers:
+            if hasattr(p, "close"):
+                await p.close()
         for c in self.cloud:
             await c.close()
         await self.ollama.close()
@@ -240,6 +255,20 @@ class Max:
         except Exception as e:  # noqa: BLE001
             log.warning("intent parse failed: %s", e)
             return None
+
+    # ---- images ----------------------------------------------------------
+    async def _free_vram_for_images(self) -> None:
+        unloaded = await self.ollama.unload_all()
+        if unloaded:
+            log.info("unloaded %s for image job", unloaded)
+
+    async def _safety_ask(self, question: str) -> str:
+        """Yes/no question for the real-person hard block (local LLM, never the cloud)."""
+        return await asyncio.wait_for(self.complete_local(question), timeout=30)
+
+    async def enhance_prompt(self, prompt: str, preset: str = "fast") -> dict[str, str] | None:
+        """Expand a short prompt into a detailed one (+ negative). Implemented in gen/enhance.py."""
+        return None
 
     # ---- models ----------------------------------------------------------
     async def _embed(self, texts: list[str]):  # noqa: ANN202

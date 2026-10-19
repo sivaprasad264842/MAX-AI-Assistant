@@ -44,6 +44,22 @@ class FactBody(BaseModel):
     text: str
 
 
+class ImageBody(BaseModel):
+    prompt: str
+    negative: str = ""
+    preset: str = "fast"
+    aspect: str = "1:1"
+    seed: int = 0
+    count: int = 1
+    provider: str = "auto"
+    enhance: bool | None = None
+
+
+class VariationBody(BaseModel):
+    provider: str = "auto"
+    prompt: str = ""
+
+
 class WSSink:
     """Sends TTS audio to a browser client; estimates when playback ends for barge-in logic."""
 
@@ -169,6 +185,53 @@ def create_app(app: Max) -> FastAPI:
     async def delete_image(name: str, _: str = Depends(device)) -> dict[str, Any]:
         return {"ok": app.jobs.delete_image(name)}
 
+    @api.get("/api/images/options")
+    async def image_options(_: str = Depends(device)) -> dict[str, Any]:
+        from gen.jobs import ASPECTS, PRESETS
+
+        return {"presets": list(PRESETS), "aspects": list(ASPECTS), "providers": app.images.status(),
+                "provider_choices": ["auto", "local", "cloud"], "mode": app.state.mode,
+                "cloud_requires_online": app.cfg.images.cloud_requires_online,
+                "max_batch": app.cfg.images.max_batch, "enhance_default": app.cfg.images.enhance_default}
+
+    async def _submit(dev: str, **kw: Any) -> dict[str, Any]:
+        from gen.types import ContentBlocked
+
+        try:
+            if kw.get("prompt"):
+                await app.images.check(kw["prompt"])
+            job = await app.jobs.submit(device=dev, **kw)
+        except ContentBlocked as e:
+            raise HTTPException(400, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        return job.public()
+
+    @api.post("/api/images/generate")
+    async def generate_image(body: ImageBody, dev: str = Depends(device)) -> dict[str, Any]:
+        return await _submit(dev, prompt=body.prompt[:2000], negative=body.negative[:1000], preset=body.preset,
+                             aspect=body.aspect, seed=body.seed, count=body.count, provider=body.provider,
+                             enhance=body.enhance)
+
+    def _gallery_file(name: str):  # noqa: ANN202
+        p = app.jobs.find_image(name)
+        if p is None or p.name != name.split("/")[-1]:
+            raise HTTPException(404, "no such image")
+        return p
+
+    @api.post("/api/images/{name}/variation")
+    async def variation(name: str, body: VariationBody, dev: str = Depends(device)) -> dict[str, Any]:
+        return await _submit(dev, prompt=body.prompt[:2000], kind="variation", source=_gallery_file(name),
+                             provider=body.provider)
+
+    @api.post("/api/images/{name}/upscale")
+    async def upscale(name: str, dev: str = Depends(device)) -> dict[str, Any]:
+        return await _submit(dev, prompt="", kind="upscale", source=_gallery_file(name), provider="local")
+
+    @api.post("/api/jobs/{job_id}/cancel")
+    async def cancel_job(job_id: str, _: str = Depends(device)) -> dict[str, Any]:
+        return {"ok": app.jobs.cancel(job_id)}
+
     @api.get("/api/jobs")
     async def jobs(_: str = Depends(device)) -> list[dict[str, Any]]:
         return [j.public() for j in sorted(app.jobs.jobs.values(), key=lambda j: j.created, reverse=True)[:30]]
@@ -285,6 +348,8 @@ def create_app(app: Max) -> FastAPI:
             session.speak_text_replies = bool(data.get("on"))
         elif t == "set_mode":
             await app.set_mode(str(data.get("mode", "")))
+        elif t == "cancel_job":
+            app.jobs.cancel(str(data.get("id", "")))
         elif t == "ping":
             await send_json({"type": "pong"})
 

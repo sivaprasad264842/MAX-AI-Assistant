@@ -42,6 +42,7 @@ class Profile(BaseModel):
     stt: STTChoice = Field(default_factory=STTChoice)
     image: str = "sdxl-turbo"
     image_size: int = 512
+    image_presets: dict[str, str] = Field(default_factory=dict)  # preset -> model key, overrides images.presets
 
 
 class LLMCfg(BaseModel):
@@ -96,6 +97,54 @@ class ImageModel(BaseModel):
     sampler: str = "euler_ancestral"
     scheduler: str = "sgm_uniform"
     steps: int | None = None   # overrides images.steps for this model
+    native: int | None = None  # training resolution (512 SD1.5, 1024 SDXL); None = profile image_size
+    lora: str = ""             # optional LoRA file in ComfyUI/models/loras (e.g. a few-step "Hyper"/"LCM" LoRA)
+    lora_strength: float = 1.0
+    clip_skip: int = -1        # photoreal workflow: -1 = none, -2 = skip last CLIP layer
+    negative: str | None = None  # model-specific default negative prompt
+
+
+class ImagePreset(BaseModel):
+    workflow: str = "fast"     # template name in /workflows
+    model: str = ""            # key in images.models ("" = profile.image)
+    steps: int | None = None   # overrides the model's steps
+    cfg: float | None = None
+    hires_scale: float = 1.5   # quality workflow
+    hires_steps: int | None = None
+    hires_denoise: float = 0.45
+
+
+class LocalProviderCfg(BaseModel):
+    start_timeout_s: float = 240     # ComfyUI boot + first model load (a cold start on a GTX 1650 is ~2 min)
+    generate_timeout_s: float = 300  # one image; slower than this -> next provider
+
+
+class PollinationsCfg(BaseModel):
+    base_url: str = "https://gen.pollinations.ai"
+    key_env: str = "POLLINATIONS_API_KEY"
+    model: str = "zimage"            # alias of tongyi-mai/z-image-turbo (free tier). List: GET /image/models
+    timeout_s: float = 120
+
+    @property
+    def api_key(self) -> str | None:
+        return os.environ.get(self.key_env) or None
+
+
+class HFProviderCfg(BaseModel):
+    base_url: str = "https://router.huggingface.co/hf-inference/models"
+    key_env: str = "HF_TOKEN"
+    model: str = "black-forest-labs/FLUX.1-schnell"
+    timeout_s: float = 120
+
+    @property
+    def api_key(self) -> str | None:
+        return os.environ.get(self.key_env) or None
+
+
+def _default_presets() -> dict[str, ImagePreset]:
+    return {"fast": ImagePreset(workflow="fast"),
+            "quality": ImagePreset(workflow="quality"),
+            "photoreal": ImagePreset(workflow="photoreal")}
 
 
 class ImagesCfg(BaseModel):
@@ -105,6 +154,18 @@ class ImagesCfg(BaseModel):
     steps: int = 4
     open_on_laptop: bool = True
     models: dict[str, ImageModel] = Field(default_factory=dict)
+    presets: dict[str, ImagePreset] = Field(default_factory=_default_presets)
+    # Provider order for "Auto". Names: local, pollinations, huggingface.
+    providers: list[str] = Field(default_factory=lambda: ["local", "pollinations", "huggingface"])
+    cloud_requires_online: bool = True   # Auto never sends a prompt off the laptop in OFFLINE mode
+    default_negative: str = "blurry, low quality, deformed, watermark, text artifacts"
+    upscale_model: str = ""              # file in ComfyUI/models/upscale_models for the HD button ("" = Lanczos)
+    upscale_denoise: float = 0.3
+    enhance_default: bool = False        # prompt enhancer on by default
+    max_batch: int = 4
+    local: LocalProviderCfg = Field(default_factory=LocalProviderCfg)
+    pollinations: PollinationsCfg = Field(default_factory=PollinationsCfg)
+    huggingface: HFProviderCfg = Field(default_factory=HFProviderCfg)
 
 
 class MemoryCfg(BaseModel):

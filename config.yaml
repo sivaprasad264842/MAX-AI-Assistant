@@ -103,10 +103,35 @@ images:
   idle_shutdown_min: 3         # stop ComfyUI after this many idle minutes (frees VRAM/RAM; follow-up edits stay quick)
   steps: 4
   open_on_laptop: true         # open finished images on the laptop when asked from the laptop mic
-  models:
-    dreamshaper-lcm: { file: DreamShaper8_LCM.safetensors, cfg: 1.5, sampler: lcm, scheduler: sgm_uniform, steps: 6 }
-    sdxl-turbo: { file: sd_xl_turbo_1.0_fp16.safetensors, cfg: 1.0, sampler: euler_ancestral, scheduler: sgm_uniform }
-    sd-turbo: { file: sd_turbo.safetensors, cfg: 1.0, sampler: euler_ancestral, scheduler: sgm_uniform }
+  models:                      # native = training resolution; images are made at that pixel budget
+    dreamshaper-lcm: { file: DreamShaper8_LCM.safetensors, cfg: 1.5, sampler: lcm, scheduler: sgm_uniform, steps: 6, native: 512 }
+    sdxl-turbo: { file: sd_xl_turbo_1.0_fp16.safetensors, cfg: 1.0, sampler: euler_ancestral, scheduler: sgm_uniform, native: 512 }
+    sd-turbo: { file: sd_turbo.safetensors, cfg: 1.0, sampler: euler_ancestral, scheduler: sgm_uniform, native: 512 }
+
+  # Presets -> workflow template in /workflows + model. A profile can override the model per preset
+  # with `image_presets: { photoreal: some-model }`. Empty model = the profile's `image`.
+  presets:
+    fast:      { workflow: fast }
+    quality:   { workflow: quality, steps: 8, hires_scale: 1.5, hires_denoise: 0.45 }
+    photoreal: { workflow: photoreal }
+
+  # Provider order for "Auto". local = ComfyUI on this laptop; pollinations / huggingface = cloud
+  # (used only if their key is in .env). In OFFLINE mode Auto never uses the cloud unless
+  # cloud_requires_online is false; picking "Cloud" in the app always works.
+  providers: [local, pollinations, huggingface]
+  cloud_requires_online: true
+  enhance_default: false       # "Enhance prompt" toggle default
+  max_batch: 4
+  upscale_model: ""            # e.g. 4x-UltraSharp.pth in ComfyUI/models/upscale_models ("" = Lanczos + refine)
+  local:
+    start_timeout_s: 240       # ComfyUI boot + model load; longer -> fall back
+    generate_timeout_s: 300    # one image; longer -> fall back
+  pollinations:
+    model: zimage              # free tier; list: https://gen.pollinations.ai/image/models
+    timeout_s: 120
+  huggingface:
+    model: black-forest-labs/FLUX.1-schnell
+    timeout_s: 120
 
 memory:
   recent_messages: 4           # messages kept word-for-word after a summary

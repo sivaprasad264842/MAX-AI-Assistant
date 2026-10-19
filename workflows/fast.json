@@ -1,0 +1,16 @@
+{
+  "_meta": {"title": "Fast: turbo/LCM checkpoint, 4-8 steps, native resolution",
+            "notes": "Placeholders ($name) are filled by gen/templates.py. Nodes with _if are dropped when that variable is empty."},
+  "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "$ckpt"}},
+  "10": {"_if": "lora", "_bypass": {"0": "model", "1": "clip"},
+         "class_type": "LoraLoader", "inputs": {"model": ["1", 0], "clip": ["1", 1], "lora_name": "$lora",
+                                                "strength_model": "$lora_strength", "strength_clip": "$lora_strength"}},
+  "2": {"class_type": "CLIPTextEncode", "inputs": {"text": "$prompt", "clip": ["10", 1]}},
+  "3": {"class_type": "CLIPTextEncode", "inputs": {"text": "$negative", "clip": ["10", 1]}},
+  "4": {"class_type": "EmptyLatentImage", "inputs": {"width": "$width", "height": "$height", "batch_size": 1}},
+  "5": {"class_type": "KSampler", "inputs": {"model": ["10", 0], "positive": ["2", 0], "negative": ["3", 0],
+        "latent_image": ["4", 0], "seed": "$seed", "steps": "$steps", "cfg": "$cfg", "sampler_name": "$sampler",
+        "scheduler": "$scheduler", "denoise": 1.0}},
+  "6": {"class_type": "VAEDecode", "inputs": {"samples": ["5", 0], "vae": ["1", 2]}},
+  "7": {"class_type": "SaveImage", "inputs": {"images": ["6", 0], "filename_prefix": "$prefix"}}
+}

@@ -1,0 +1,20 @@
+{
+  "_meta": {"title": "Quality: base pass at native resolution, then a 1.5x latent hi-res pass at low denoise, tiled VAE"},
+  "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "$ckpt"}},
+  "10": {"_if": "lora", "_bypass": {"0": "model", "1": "clip"},
+         "class_type": "LoraLoader", "inputs": {"model": ["1", 0], "clip": ["1", 1], "lora_name": "$lora",
+                                                "strength_model": "$lora_strength", "strength_clip": "$lora_strength"}},
+  "2": {"class_type": "CLIPTextEncode", "inputs": {"text": "$prompt", "clip": ["10", 1]}},
+  "3": {"class_type": "CLIPTextEncode", "inputs": {"text": "$negative", "clip": ["10", 1]}},
+  "4": {"class_type": "EmptyLatentImage", "inputs": {"width": "$width", "height": "$height", "batch_size": 1}},
+  "5": {"class_type": "KSampler", "inputs": {"model": ["10", 0], "positive": ["2", 0], "negative": ["3", 0],
+        "latent_image": ["4", 0], "seed": "$seed", "steps": "$steps", "cfg": "$cfg", "sampler_name": "$sampler",
+        "scheduler": "$scheduler", "denoise": 1.0}},
+  "8": {"class_type": "LatentUpscaleBy", "inputs": {"samples": ["5", 0], "upscale_method": "nearest-exact",
+        "scale_by": "$hires_scale"}},
+  "9": {"class_type": "KSampler", "inputs": {"model": ["10", 0], "positive": ["2", 0], "negative": ["3", 0],
+        "latent_image": ["8", 0], "seed": "$seed", "steps": "$hires_steps", "cfg": "$cfg", "sampler_name": "$sampler",
+        "scheduler": "$scheduler", "denoise": "$hires_denoise"}},
+  "6": {"class_type": "VAEDecodeTiled", "inputs": {"samples": ["9", 0], "vae": ["1", 2], "tile_size": 512}},
+  "7": {"class_type": "SaveImage", "inputs": {"images": ["6", 0], "filename_prefix": "$prefix"}}
+}

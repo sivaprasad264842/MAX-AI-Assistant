@@ -26,10 +26,19 @@ async def set_mode(mode: str, ctx: ToolContext) -> str:
     return await ctx.services.set_mode(mode, announce=False)
 
 
-async def generate_image(prompt: str, ctx: ToolContext, width: int | None = None, height: int | None = None) -> ToolResult:
-    job = await ctx.services.jobs.submit_image(prompt=prompt, ctx=ctx, width=width, height=height)
-    return ToolResult(True, f"Image job {job.id} started. Tell the user you're working on it and will say when "
-                            f"it's ready ({job.ahead} job(s) ahead).", {"job": job.id})
+async def generate_image(prompt: str, ctx: ToolContext, width: int | None = None, height: int | None = None,
+                         preset: str = "fast", aspect: str = "", count: int = 1, seed: int = 0,
+                         provider: str = "auto") -> ToolResult:
+    from gen.types import ContentBlocked
+
+    try:
+        await ctx.services.images.check(prompt)  # refuse hard-blocked prompts right away, not in the background
+    except ContentBlocked as e:
+        raise ToolFailure(str(e)) from e
+    job = await ctx.services.jobs.submit_image(prompt=prompt, ctx=ctx, width=width, height=height, preset=preset,
+                                               aspect=aspect, count=count, seed=seed, provider=provider)
+    return ToolResult(True, f"Image job {job.id} started ({job.preset}, {job.count} image(s)). Tell the user you're "
+                            f"working on it and will say when it's ready ({job.ahead} job(s) ahead).", {"job": job.id})
 
 
 async def edit_image(instruction: str, ctx: ToolContext, image: str = "", strength: float = 0.6) -> ToolResult:
@@ -50,9 +59,13 @@ def register(reg: Registry) -> None:
     reg.tool("list_memories", "List everything saved in long-term memory about the user.", os=ALL_OS)(list_memories)
     reg.tool("set_mode", "Switch MAX between offline (all local) and online (may use free cloud models).",
              params({"mode": {"type": "string", "enum": ["offline", "online"]}}, ["mode"]), os=ALL_OS)(set_mode)
-    reg.tool("generate_image", "Generate an image from a text description (runs in the background).",
+    reg.tool("generate_image", "Generate images from a text description (runs in the background).",
              params({"prompt": {"type": "string", "description": "detailed visual description in English"},
-                     "width": {"type": "integer"}, "height": {"type": "integer"}}, ["prompt"]), os=ALL_OS)(generate_image)
+                     "preset": {"type": "string", "enum": ["fast", "quality", "photoreal"]},
+                     "aspect": {"type": "string", "enum": ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"]},
+                     "count": {"type": "integer", "description": "1-4"},
+                     "provider": {"type": "string", "enum": ["auto", "local", "cloud"]}}, ["prompt"]),
+             os=ALL_OS)(generate_image)
     reg.tool("edit_image", "Change an existing image (default: the latest one) according to an instruction.",
              params({"instruction": {"type": "string", "description": "the full description of the desired result"},
                      "image": {"type": "string", "description": "gallery file name; empty = latest"},

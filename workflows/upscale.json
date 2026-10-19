@@ -1,0 +1,18 @@
+{
+  "_meta": {"title": "HD: 2x upscale of a finished image (ESRGAN-type model if installed, else Lanczos), then a light tiled refine pass"},
+  "4": {"class_type": "LoadImage", "inputs": {"image": "$image"}},
+  "20": {"_if": "upscale_model", "class_type": "UpscaleModelLoader", "inputs": {"model_name": "$upscale_model"}},
+  "21": {"_if": "upscale_model", "_bypass": {"0": "image"},
+         "class_type": "ImageUpscaleWithModel", "inputs": {"upscale_model": ["20", 0], "image": ["4", 0]}},
+  "22": {"class_type": "ImageScale", "inputs": {"image": ["21", 0], "upscale_method": "lanczos",
+         "width": "$width", "height": "$height", "crop": "disabled"}},
+  "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "$ckpt"}},
+  "2": {"class_type": "CLIPTextEncode", "inputs": {"text": "$prompt", "clip": ["1", 1]}},
+  "3": {"class_type": "CLIPTextEncode", "inputs": {"text": "$negative", "clip": ["1", 1]}},
+  "9": {"class_type": "VAEEncodeTiled", "inputs": {"pixels": ["22", 0], "vae": ["1", 2], "tile_size": 512}},
+  "5": {"class_type": "KSampler", "inputs": {"model": ["1", 0], "positive": ["2", 0], "negative": ["3", 0],
+        "latent_image": ["9", 0], "seed": "$seed", "steps": "$steps", "cfg": "$cfg", "sampler_name": "$sampler",
+        "scheduler": "$scheduler", "denoise": "$denoise"}},
+  "6": {"class_type": "VAEDecodeTiled", "inputs": {"samples": ["5", 0], "vae": ["1", 2], "tile_size": 512}},
+  "7": {"class_type": "SaveImage", "inputs": {"images": ["6", 0], "filename_prefix": "$prefix"}}
+}
