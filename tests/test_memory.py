@@ -10,14 +10,14 @@ def make(tmp_path, **kw):
 
 async def test_remember_dedupes_and_forget(tmp_path):
     st, mm = make(tmp_path)
-    await mm.remember("User's sister is called Anu")
-    await mm.remember("User's sister is called Anu.")  # near-duplicate updates instead of adding
+    await mm.remember("User's name is Siva")
+    await mm.remember("User's name is Siva.")  # near-duplicate updates instead of adding
     await mm.remember("User likes filter coffee")
     assert len(mm.facts()) == 2
     removed = await mm.forget("coffee")
     assert removed == ["User likes filter coffee"]
-    assert mm.facts() == ["User's sister is called Anu"]
-    assert await mm.forget("everything") == ["User's sister is called Anu"]
+    assert mm.facts() == ["User's name is Siva"]
+    assert await mm.forget("everything") == ["User's name is Siva"]
     assert mm.facts() == []
 
 

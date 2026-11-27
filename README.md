@@ -74,7 +74,7 @@ powershell -ExecutionPolicy Bypass -File setup\autostart.ps1 -Remove   # turn of
 | "Hey Max, open Spotify and set volume to 30" | Done on the laptop in about a second |
 | "What's on my screen?" | MAX looks at the screen and explains it |
 | "Make an image of a lighthouse at dusk" | Image appears in **Images** when ready |
-| "Remember that my sister's name is Anu" | Saved to long-term memory |
+| "Remember that my name is Siva" | Saved to long-term memory |
 | "Go online" / "Go offline" | Switches mode (MAX says it out loud) |
 | "Search the internet for today's weather in Hyderabad" | ONLINE only: searches, reads the page, cites it |
 | "What did we talk about the GPU upgrade?" | Finds the earlier chats, by headline and date |

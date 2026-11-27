@@ -41,11 +41,11 @@ def test_deleting_a_chat_removes_its_recall_memories_but_keeps_facts(tmp_path):
     keep, drop = s.create_conversation(), s.create_conversation()
     s.add_memory("exchange", "secret from deleted chat", np.ones(3, dtype=np.float32), conv_id=drop)
     s.add_memory("exchange", "from kept chat", np.ones(3, dtype=np.float32), conv_id=keep)
-    s.add_memory("fact", "User's sister is Anu", np.ones(3, dtype=np.float32), conv_id=drop)
+    s.add_memory("fact", "my name is Siva", np.ones(3, dtype=np.float32), conv_id=drop)
     s.vectors()  # warm the cache so we also check it is invalidated
     assert s.delete_conversation(drop)
     texts = {r[0] for r in s.db.execute("SELECT text FROM memories")}
-    assert texts == {"from kept chat", "User's sister is Anu"}
+    assert texts == {"from kept chat", "my name is Siva"}
     assert len(s.vectors()[0]) == 2
     assert s.get_messages(drop) == []
 

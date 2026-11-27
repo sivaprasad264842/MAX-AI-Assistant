@@ -30,7 +30,7 @@ They can be chained with "and" / "then".
 | "Make a quality image of an old library and enhance the prompt" | Quality preset + prompt enhancer |
 | "Generate an image of a koi pond using the cloud" | skips the laptop GPU (Pollinations / HF) |
 | "Make it night time" | edits the latest image |
-| "Remember that my sister's name is Anu" / "What do you know about me?" / "Forget my sister" | long-term memory |
+| "Remember that my name is Siva" / "What do you know about me?" / "Forget my name" | long-term memory |
 | "Go online" / "Go offline" | switch modes |
 | Phone: "Turn on the flashlight", "Open WhatsApp" | phone actions (tap the card) |
 | iPad: "Set a timer for 10 minutes" | runs the *Max Timer* shortcut |
