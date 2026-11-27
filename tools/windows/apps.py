@@ -170,10 +170,10 @@ def list_running_apps() -> dict:
 def register(reg: Registry) -> None:
     reg.tool("open_app", "Open an application on the laptop by name.",
              params({"name": {"type": "string", "description": "App name, e.g. 'VS Code', 'Spotify'"}}, ["name"]),
-             summary=lambda a: f"Open {a['name']}")(open_app)
+             summary=lambda a: f"Open {a['name']}", guard_when_tainted=True)(open_app)
     reg.tool("close_app", "Close an app's front window on the laptop (apps can still ask to save).",
              params({"name": {"type": "string"},
-                     "all_windows": {"type": "boolean", "description": "close every window of that app"}}, ["name"]))(close_app)
+                     "all_windows": {"type": "boolean", "description": "close every window of that app"}}, ["name"]), untrusted_output=True)(close_app)
     reg.tool("switch_window", "Bring a window to the front by app name or window title.",
-             params({"name": {"type": "string"}}, ["name"]))(switch_window)
-    reg.tool("list_running_apps", "List apps with open windows on the laptop.")(list_running_apps)
+             params({"name": {"type": "string"}}, ["name"]), untrusted_output=True)(switch_window)
+    reg.tool("list_running_apps", "List apps with open windows on the laptop.", untrusted_output=True)(list_running_apps)

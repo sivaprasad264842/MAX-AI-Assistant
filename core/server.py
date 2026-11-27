@@ -29,6 +29,20 @@ for _ext, _type in ((".js", "text/javascript"), (".mjs", "text/javascript"), (".
     mimetypes.add_type(_type, _ext)
 PWA_DIR = PROJECT_ROOT / "clients" / "pwa"
 PLATFORMS = {"android", "ios", "windows", "mac", "linux", "other"}
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; "
+       "media-src 'self' blob:; connect-src 'self' ws: wss:; worker-src 'self'; manifest-src 'self'; "
+       "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+MAX_UPLOAD = 25 * 1024 * 1024
+
+
+def origin_ok(origin: str | None, host: str | None) -> bool:
+    """Browsers always send Origin on WebSockets. Refuse other sites (cross-site WebSocket hijacking)."""
+    if not origin:
+        return True  # non-browser client (CLI, tests); it still needs a device token
+    from urllib.parse import urlsplit
+
+    o = urlsplit(origin)
+    return bool(host) and o.netloc.lower() == host.lower() and o.scheme in ("http", "https")
 
 
 # Request bodies live at module level so FastAPI can resolve their (string) annotations.
@@ -88,6 +102,47 @@ class WSSink:
         return time.monotonic() < self._until + 0.2
 
 
+_BASE_HEADERS = [(b"x-content-type-options", b"nosniff"), (b"referrer-policy", b"no-referrer"),
+                 (b"x-frame-options", b"DENY"), (b"cross-origin-opener-policy", b"same-origin"),
+                 (b"permissions-policy", b"camera=(self), microphone=(self), geolocation=(), payment=()")]
+
+
+def _revalidate(path: str) -> bool:
+    """App-shell files (html/js/css/manifest/icons) must be revalidated on every load, or browsers cache them
+    heuristically and phones keep running an old app.js after MAX is updated. ETags make that a cheap 304."""
+    return not path.startswith(("/api/", "/media/", "/ws"))
+
+
+class SecurityHeaders:
+    """Plain ASGI middleware (Starlette's BaseHTTPMiddleware costs a task + stream per request)."""
+
+    def __init__(self, app) -> None:  # noqa: ANN001
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:  # noqa: ANN001
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        path = scope.get("path", "")
+
+        async def send_with_headers(msg) -> None:  # noqa: ANN001
+            if msg["type"] == "http.response.start":
+                headers = [(k, v) for k, v in msg.get("headers", [])
+                           if not (_revalidate(path) and k.lower() == b"cache-control")]
+                have = {k.lower() for k, _ in headers}
+                headers += [(k, v) for k, v in _BASE_HEADERS if k not in have]
+                ctype = next((v for k, v in headers if k.lower() == b"content-type"), b"")
+                if ctype.startswith(b"text/html") and b"content-security-policy" not in have:
+                    # Scripts/styles only from this origin: an escaping bug in md.js could not run injected code.
+                    headers.append((b"content-security-policy", CSP.encode()))
+                if _revalidate(path):
+                    headers.append((b"cache-control", b"no-cache"))
+                msg = {**msg, "headers": headers}
+            await send(msg)
+
+        await self.app(scope, receive, send_with_headers)
+
+
 def _token_from(request: Request | WebSocket) -> str | None:
     auth = request.headers.get("authorization", "")
     if auth.lower().startswith("bearer "):
@@ -109,18 +164,11 @@ def create_app(app: Max) -> FastAPI:
     def device(request: Request) -> str:
         name = app.devices.verify(_token_from(request))
         if name is None:
+            log.warning("401 %s %s", request.method, request.url.path)
             raise HTTPException(401, "invalid or missing device token")
         return name
 
-    @api.middleware("http")
-    async def security_headers(request: Request, call_next):  # noqa: ANN001, ANN202
-        resp = await call_next(request)
-        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
-        resp.headers.setdefault("Referrer-Policy", "no-referrer")
-        resp.headers.setdefault("X-Frame-Options", "DENY")
-        if request.url.path in ("/", "/index.html", "/sw.js"):
-            resp.headers["Cache-Control"] = "no-cache"
-        return resp
+    api.add_middleware(SecurityHeaders)
 
     # ---- status ----------------------------------------------------------
     @api.get("/api/health")
@@ -259,23 +307,23 @@ def create_app(app: Max) -> FastAPI:
     async def upload(file: UploadFile, _: str = Depends(device)) -> dict[str, Any]:
         from PIL import Image, UnidentifiedImageError
 
-        data = await file.read()
-        if len(data) > 25 * 1024 * 1024:
+        data = await file.read(MAX_UPLOAD + 1)
+        if len(data) > MAX_UPLOAD:
             raise HTTPException(413, "image too large (max 25 MB)")
         try:
             img = Image.open(io.BytesIO(data))
             img.thumbnail((1536, 1536))
             name = f"{time.strftime('%Y%m%d_%H%M%S')}_upload.png"
             img.convert("RGB").save(app.jobs.images_dir / name)
-        except (UnidentifiedImageError, OSError) as e:
-            raise HTTPException(400, "not an image") from e
+        except (UnidentifiedImageError, OSError, Image.DecompressionBombError, ValueError) as e:
+            raise HTTPException(400, "not an image (or too many pixels)") from e
         (app.jobs.images_dir / name).with_suffix(".json").write_text(json.dumps({"prompt": "uploaded photo"}),
                                                                       encoding="utf-8")
         return {"file": name, "url": f"/media/images/{name}"}
 
     @api.get("/api/audit")
     async def audit(n: int = 50, _: str = Depends(device)) -> list[dict[str, Any]]:
-        return app.registry.audit.tail(min(n, 500)) if app.registry.audit else []
+        return app.registry.audit.tail(max(1, min(n, 500))) if app.registry.audit else []
 
     @api.get("/media/{path:path}")
     async def media(path: str, _: str = Depends(device)) -> FileResponse:
@@ -288,8 +336,13 @@ def create_app(app: Max) -> FastAPI:
     # ---- websocket -------------------------------------------------------
     @api.websocket("/ws")
     async def ws_endpoint(ws: WebSocket) -> None:
+        if not origin_ok(ws.headers.get("origin"), ws.headers.get("host")):
+            log.warning("websocket refused: foreign origin %s", ws.headers.get("origin"))
+            await ws.close(code=4403)
+            return
         dev = app.devices.verify(_token_from(ws))
         if dev is None:
+            log.warning("websocket refused: bad device token from %s", ws.client.host if ws.client else "?")
             await ws.close(code=4401)
             return
         await ws.accept()
@@ -373,12 +426,8 @@ def create_app(app: Max) -> FastAPI:
             await send_json({"type": "pong"})
 
     # ---- PWA (static, no secrets inside) --------------------------------
-    @api.get("/")
-    async def index() -> FileResponse:
-        return FileResponse(PWA_DIR / "index.html")
-
-    if PWA_DIR.exists():
-        api.mount("/", StaticFiles(directory=str(PWA_DIR)), name="pwa")
+    if PWA_DIR.exists():  # html=True serves index.html at "/" (with ETag / 304 support)
+        api.mount("/", StaticFiles(directory=str(PWA_DIR), html=True), name="pwa")
 
     @api.exception_handler(404)
     async def not_found(_: Request, exc: HTTPException) -> JSONResponse:

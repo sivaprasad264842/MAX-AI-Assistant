@@ -109,4 +109,4 @@ def register(reg: Registry) -> None:
              "'Max Timer' text=minutes, 'Max Music', 'Max Focus' text=on/off), share (target=gallery file, empty=latest).",
              params({"action": {"type": "string", "enum": ACTIONS}, "target": {"type": "string"},
                      "text": {"type": "string"}}, ["action"]),
-             target=CLIENT, client_platforms=("android", "ios"))(device_action)
+             target=CLIENT, client_platforms=("android", "ios"), guard_when_tainted=True)(device_action)

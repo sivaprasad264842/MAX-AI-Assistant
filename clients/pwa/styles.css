@@ -121,8 +121,11 @@ a { color: var(--accent); }
 .conv-list li span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .conv-list li:hover { background: var(--surface-2); color: var(--text); }
 .conv-list li.active { background: var(--accent-soft); color: var(--text); }
-.conv-list li .del { opacity: 0; border: 0; background: none; color: var(--faint); padding: 0 2px; font-size: 16px; line-height: 1; }
-.conv-list li:hover .del { opacity: 1; }
+.conv-list li .del { opacity: 0; border: 0; background: none; color: var(--faint); padding: 0; font-size: 16px; line-height: 1;
+  min-width: 24px; min-height: 24px; border-radius: 6px; flex: none; display: inline-grid; place-items: center; }
+.conv-list li:hover .del, .conv-list li .del:focus-visible, .conv-list li:focus-within .del { opacity: 1; }
+.conv-list li .del:hover { color: var(--text); background: rgba(127, 127, 127, .15); }
+@media (hover: none) { .conv-list li .del { opacity: .7; } }  /* touch screens have no hover to reveal it */
 .conv-list li .tag { font-size: 11px; color: var(--faint); }
 .side-foot { border-top: 1px solid var(--border); padding-top: 8px; }
 

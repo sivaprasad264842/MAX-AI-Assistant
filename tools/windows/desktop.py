@@ -96,13 +96,13 @@ def web_search(query: str) -> str:
 
 def register(reg: Registry) -> None:
     reg.tool("type_text", "Type text into the focused window on the laptop.",
-             params({"text": {"type": "string"}}, ["text"]))(type_text)
+             params({"text": {"type": "string"}}, ["text"]), guard_when_tainted=True)(type_text)
     reg.tool("hotkey", "Press a keyboard shortcut on the laptop, e.g. 'ctrl+s', 'alt+tab', 'win+d'.",
-             params({"keys": {"type": "string"}}, ["keys"]))(hotkey)
+             params({"keys": {"type": "string"}}, ["keys"]), guard_when_tainted=True)(hotkey)
     reg.tool("take_screenshot", "Take a screenshot of the laptop screen and save it to the gallery.")(take_screenshot)
     reg.tool("read_screen", "Look at the laptop screen and answer a question about it.",
-             params({"question": {"type": "string"}}, ["question"]))(read_screen)
+             params({"question": {"type": "string"}}, ["question"]), untrusted_output=True)(read_screen)
     reg.tool("open_url", "Open a website in the laptop browser.",
-             params({"url": {"type": "string"}}, ["url"]))(open_url)
-    reg.tool("web_search", "Search the web in the laptop browser.",
-             params({"query": {"type": "string"}}, ["query"]))(web_search)
+             params({"url": {"type": "string"}}, ["url"]), guard_when_tainted=True)(open_url)
+    reg.tool("web_search", "Open a search in the laptop's browser for the user to look at (you don't see the results; to answer a question yourself use search_internet).",
+             params({"query": {"type": "string"}}, ["query"]), guard_when_tainted=True)(web_search)

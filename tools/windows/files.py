@@ -13,7 +13,22 @@ from tools.registry import CONFIRM, Registry, ToolFailure, ToolResult, params
 SKIP_DIRS = {"node_modules", ".git", "appdata", "$recycle.bin", "windows", "program files", "program files (x86)",
              "programdata", ".venv", "venv", "__pycache__", "system volume information", ".cache", "site-packages",
              "comfyui", "models"}
-EXEC_EXT = {".exe", ".bat", ".cmd", ".ps1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".msi", ".scr", ".com", ".hta", ".reg"}
+# Anything Windows runs (or follows to something it runs) when "opened". Shortcuts (.lnk/.url) can point at
+# any program with any arguments, so they count too. PATHEXT is added at call time.
+EXEC_EXT = {".exe", ".bat", ".cmd", ".ps1", ".psm1", ".psd1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".msi",
+            ".msp", ".scr", ".com", ".pif", ".hta", ".reg", ".lnk", ".url", ".cpl", ".msc", ".jar", ".py", ".pyw",
+            ".pyz", ".appref-ms", ".application", ".settingcontent-ms", ".library-ms", ".search-ms", ".scf", ".inf",
+            ".gadget", ".xll", ".diagcab", ".mde", ".chm", ".sct", ".ws", ".sh"}
+
+
+def _is_exec(p: Path) -> bool:
+    pathext = {e.strip().lower() for e in os.environ.get("PATHEXT", "").split(";") if e.strip()}
+    return p.suffix.lower() in EXEC_EXT | pathext
+
+
+def _is_remote(path: str) -> bool:
+    r"""UNC/device paths: opening \\host\share\x makes Windows sign in to that host (leaks the NTLM hash)."""
+    return path.strip().strip('"').replace("/", "\\").startswith("\\\\")
 
 
 def resolve(path: str) -> Path:
@@ -78,9 +93,11 @@ def find_file(name: str, roots: list[str], budget_s: float, limit: int = 8) -> T
 
 def open_file(path: str) -> str:
     p = resolve(path)
+    if _is_remote(path) or _is_remote(str(p)):
+        raise ToolFailure("Network paths can't be opened this way.")
     if not p.exists():
         raise ToolFailure(f"{p} doesn't exist.")
-    if p.suffix.lower() in EXEC_EXT:
+    if _is_exec(p):
         raise ToolFailure("That's a program or script. Use open_app or run_script instead.")
     os.startfile(str(p))  # type: ignore[attr-defined]
     return f"Opened {p.name}."
@@ -125,10 +142,10 @@ def delete_file(path: str) -> str:
 
 def register(reg: Registry, roots: list[str], budget_s: float, notes_dir: Path) -> None:
     reg.tool("find_file", "Search the laptop's user folders for files or folders by name.",
-             params({"name": {"type": "string", "description": "part of the name, or a glob like *.pdf"}}, ["name"]))(
+             params({"name": {"type": "string", "description": "part of the name, or a glob like *.pdf"}}, ["name"]), untrusted_output=True)(
         lambda name: find_file(name, roots, budget_s))
     reg.tool("open_file", "Open a file or folder on the laptop with its default app.",
-             params({"path": {"type": "string"}}, ["path"]))(open_file)
+             params({"path": {"type": "string"}}, ["path"]), guard_when_tainted=True)(open_file)
     reg.tool("create_note", "Save a text note on the laptop.",
              params({"title": {"type": "string"}, "text": {"type": "string"}}, ["title", "text"]))(
         lambda title, text: create_note(title, text, notes_dir))

@@ -247,10 +247,12 @@ async def max_app(cfg):
 
 async def run_job(app, job):
     app.jobs.start()
-    for _ in range(200):
-        if job.status in ("done", "error", "cancelled"):
-            break
-        await asyncio.sleep(0.02)
+    # q.join() returns after the worker's task_done(), i.e. after the result was emitted AND announced.
+    # (Polling job.status raced the announcement under CPU load.)
+    try:
+        await asyncio.wait_for(app.jobs.q.join(), timeout=20)
+    except asyncio.TimeoutError:
+        pass  # the test's own assertions report what went wrong
     await app.jobs.stop()
     return job
 

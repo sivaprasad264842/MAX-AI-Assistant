@@ -114,6 +114,7 @@ class JobQueue:
         self._task: asyncio.Task | None = None
         self._running: tuple[Job, asyncio.Task] | None = None
         self._last_emit = 0.0
+        self._meta_cache: dict[str, tuple[int, dict[str, Any]]] = {}  # sidecar path -> (mtime_ns, meta)
 
     def start(self) -> None:
         if self._task is None:
@@ -173,20 +174,34 @@ class JobQueue:
     # ---- gallery ---------------------------------------------------------
     def meta(self, p: Path) -> dict[str, Any]:
         side = p.with_suffix(".json")
-        if side.exists():
-            try:
-                return json.loads(side.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError):
-                pass
-        return {}
+        try:
+            key = (str(side), side.stat().st_mtime_ns)
+        except OSError:
+            return {}
+        hit = self._meta_cache.get(key[0])
+        if hit is not None and hit[0] == key[1]:
+            return hit[1]
+        try:
+            data = json.loads(side.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return {}
+        if len(self._meta_cache) > 5000:
+            self._meta_cache.clear()
+        self._meta_cache[key[0]] = (key[1], data)
+        return data
 
     def list_images(self, limit: int = 200) -> list[dict[str, Any]]:
-        files = sorted(self.images_dir.glob("*.png"), key=lambda p: p.stat().st_mtime, reverse=True)[:limit]
+        stamped = []
+        for p in self.images_dir.glob("*.png"):
+            try:
+                stamped.append((p.stat().st_mtime, p))
+            except OSError:  # deleted meanwhile
+                continue
         out = []
-        for p in files:
+        for mtime, p in sorted(stamped, key=lambda x: x[0], reverse=True)[:limit]:
             meta = self.meta(p)
             out.append({"file": p.name, "url": f"/media/images/{p.name}", "prompt": meta.get("prompt", ""),
-                        "created": p.stat().st_mtime, **{k: meta.get(k) for k in (
+                        "created": mtime, **{k: meta.get(k) for k in (
                             "final_prompt", "negative", "seed", "model", "provider", "preset", "width", "height",
                             "seconds", "kind", "steps")}})
         return out
@@ -359,8 +374,9 @@ class JobQueue:
 
                 async def progress(frac: float, stage: str, i: int = i) -> None:
                     job.progress = round((i + max(0.0, min(1.0, frac))) / job.count, 3)
-                    job.stage = stage if job.count == 1 else f"image {i + 1}/{job.count}: {stage}"
-                    await self._emit(job)
+                    new_stage = stage if job.count == 1 else f"image {i + 1}/{job.count}: {stage}"
+                    changed, job.stage = new_stage != job.stage, new_stage
+                    await self._emit(job, force=changed)  # throttle progress ticks, never drop a stage change
 
                 res = await svc.generate(req, provider, progress, edit_of_photo=edit_of_photo, checked=True)
                 data, rw, rh = await asyncio.to_thread(_png, res.image)

@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS memories(
   id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, text TEXT NOT NULL,
   conv_id TEXT, created REAL NOT NULL, embedding BLOB);
 CREATE INDEX IF NOT EXISTS idx_memories_kind ON memories(kind);
+CREATE INDEX IF NOT EXISTS idx_conv_updated ON conversations(updated);
+CREATE INDEX IF NOT EXISTS idx_conv_channel_device ON conversations(channel, device, updated);
 """
 
 
@@ -107,7 +109,12 @@ class Store:
         with self._lock:
             cur = self.db.execute("DELETE FROM conversations WHERE id=?", (cid,))
             self.db.execute("DELETE FROM messages WHERE conv_id=?", (cid,))
+            # Recall snippets made from this chat go too, or a deleted chat could resurface in later answers.
+            # Facts the user asked MAX to remember are kept (they're managed in Settings > Memory).
+            gone = self.db.execute("DELETE FROM memories WHERE kind='exchange' AND conv_id=?", (cid,)).rowcount
             self.db.commit()
+            if gone:
+                self._vec_cache = None
         return cur.rowcount > 0
 
     def set_summary(self, cid: str, summary: str, upto_id: int) -> None:
@@ -150,6 +157,30 @@ class Store:
                 "SELECT COUNT(*) FROM messages WHERE conv_id=? AND id>?", (cid, after_id)
             ).fetchone()[0])
 
+    # ---- chat history search ---------------------------------------------
+    def search_messages(self, terms: list[str], since: float = 0.0, limit: int = 60) -> list[dict[str, Any]]:
+        """User/assistant messages containing any of the terms, newest first, with their chat's title."""
+        terms = [t for t in terms if t][:8]
+        if not terms:
+            return []
+        like = " OR ".join(["m.content LIKE ? ESCAPE '!'"] * len(terms))
+        esc = ["%" + t.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%" for t in terms]
+        with self._lock:
+            rows = self.db.execute(
+                "SELECT m.conv_id, m.role, m.content, m.created, c.title, c.updated FROM messages m "
+                "JOIN conversations c ON c.id = m.conv_id "
+                f"WHERE m.role IN ('user','assistant') AND m.created >= ? AND ({like}) "
+                "ORDER BY m.id DESC LIMIT ?", (since, *esc, limit)).fetchall()
+        return [dict(r) for r in rows]
+
+    def conversations_since(self, since: float, limit: int = 30) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self.db.execute(
+                "SELECT c.id, c.title, c.created, c.updated, c.summary, c.channel, "
+                "(SELECT COUNT(*) FROM messages m WHERE m.conv_id = c.id AND m.role IN ('user','assistant')) AS n "
+                "FROM conversations c WHERE c.updated >= ? ORDER BY c.updated DESC LIMIT ?", (since, limit)).fetchall()
+        return [dict(r) for r in rows if r["n"]]
+
     # ---- memories --------------------------------------------------------
     def add_memory(self, kind: str, text: str, embedding: np.ndarray | None, conv_id: str | None = None) -> int:
         blob = embedding.astype(np.float32).tobytes() if embedding is not None else None
@@ -159,8 +190,22 @@ class Store:
                 (kind, text, conv_id, time.time(), blob),
             )
             self.db.commit()
-            self._vec_cache = None
-            return int(cur.lastrowid or 0)
+            mid = int(cur.lastrowid or 0)
+            self._append_vector(mid, kind, conv_id, embedding)
+            return mid
+
+    def _append_vector(self, mid: int, kind: str, conv_id: str | None, embedding: np.ndarray | None) -> None:
+        """Add one row to the recall cache instead of dropping it: every chat turn stores an exchange, and
+        reloading every embedding from SQLite on the next turn made recall O(all memories) per turn."""
+        c = self._vec_cache
+        if c is None or embedding is None:
+            return
+        v = embedding.astype(np.float32).reshape(1, -1)
+        ids, kinds, convs, mat = c
+        if len(ids) and mat.shape[1] != v.shape[1]:
+            return  # mismatched model; vectors() skips it too
+        self._vec_cache = ([*ids, mid], [*kinds, kind], [*convs, conv_id or ""],
+                           np.vstack([mat, v]) if len(ids) else v)
 
     def update_memory(self, mid: int, text: str, embedding: np.ndarray | None) -> None:
         blob = embedding.astype(np.float32).tobytes() if embedding is not None else None
@@ -219,5 +264,9 @@ class Store:
             target = sqlite3.connect(str(dest))
             try:
                 self.db.backup(target)
+                ok = target.execute("PRAGMA integrity_check").fetchone()[0]
             finally:
                 target.close()
+        if ok != "ok":  # a backup that can't be restored is worse than none: say so loudly
+            dest.unlink(missing_ok=True)
+            raise RuntimeError(f"backup failed integrity check: {ok}")

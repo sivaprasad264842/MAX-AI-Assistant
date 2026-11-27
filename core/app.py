@@ -437,6 +437,12 @@ class Max:
         d = self.cfg.data_dir / "backups"
         dest = d / f"max_{time.strftime('%Y%m%d_%H%M%S')}.db"
         self.store.backup_to(dest)
+        try:
+            from memory.journal import write_chat_index
+
+            write_chat_index(self.store, self.cfg.data_dir / "memory" / "chat_index.md")
+        except OSError as e:
+            log.warning("chat index not written: %s", e)
         for extra in ("devices.json", "state.json"):
             src = self.cfg.data_dir / "data" / extra
             if src.exists():

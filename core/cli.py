@@ -144,7 +144,11 @@ def cmd_backup(_: argparse.Namespace) -> int:
     d = cfg.data_dir / "backups"
     dest = d / f"max_{time.strftime('%Y%m%d_%H%M%S')}.db"
     store.backup_to(dest)
+    from memory.journal import write_chat_index
+
+    n = write_chat_index(store, cfg.data_dir / "memory" / "chat_index.md")
     store.close()
+    print(f"Chat index: {cfg.data_dir / 'memory' / 'chat_index.md'} ({n} chats)")
     State(cfg.data_dir / "data" / "state.json").set("last_backup", time.time())
     print(f"Backup written: {dest}")
     return 0

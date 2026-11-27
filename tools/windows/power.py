@@ -98,7 +98,7 @@ def register(reg: Registry, scripts_dir: Path) -> None:
              risk=lambda a: CONFIRM if a.get("action") in POWER_TEXT else SAFE,
              summary=lambda a: POWER_TEXT.get(a.get("action", ""), a.get("action", "")))(power)
     reg.tool("run_script", "Run one of the user's allowlisted automation scripts. Empty name = list them.",
-             params({"name": {"type": "string"}, "args": {"type": "string"}}))(
+             params({"name": {"type": "string"}, "args": {"type": "string"}}), guard_when_tainted=True)(
         lambda name="", args="": run_script(name, scripts_dir, args) if name.strip() else list_scripts(scripts_dir))
     reg.tool("run_shell", "Run an arbitrary PowerShell command on the laptop. Only when no other tool fits.",
              params({"command": {"type": "string"}}, ["command"]), risk=CONFIRM,

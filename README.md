@@ -1,57 +1,132 @@
-# MAX
+# MAX: your private AI assistant for Windows
 
-Private personal AI assistant. Runs on your own laptop; your phone and iPad connect to it over
-your private Tailscale network. Free and open-source models only. Nothing leaves the laptop
-unless you switch to ONLINE mode, and MAX says so out loud when a request goes online.
+MAX runs on your own Windows PC. You talk to it ("Hey Max…") or type to it, and it answers, controls your
+laptop, makes images and remembers past conversations. Your phone and iPad can use it too, privately, over
+Tailscale.
 
-- **Voice**: "Hey Max…", natural voice (Kokoro), interrupt any time, follow-ups without the wake word
-- **Brain**: Qwen3 via Ollama with memory of past chats and facts ("Max, remember that…")
-- **Laptop control**: apps, windows, volume, brightness, media, files, screenshots, screen reading,
-  typing, scripts, power — risky actions need a spoken or tapped "yes, confirm"; every action is logged
-- **Images**: local ComfyUI first (models picked for your GPU: DreamShaper/Realistic Vision on 4 GB,
-  FLUX.2 [klein] / Z-Image / Qwen-Image / FLUX.2 [dev] on bigger cards), automatic fallback to free cloud
-  (Pollinations, Hugging Face), Fast / Quality / Photoreal presets, live progress, cancel, HD 2× upscale,
-  prompt enhancer, gallery with full metadata — see [docs/IMAGES.md](docs/IMAGES.md)
-- **Everywhere**: one installable web app (PWA) for laptop, Android and iPad
+- **Private by default.** OFFLINE mode keeps everything on your PC. In ONLINE mode MAX can use free cloud
+  models and the internet, and it tells you every time something leaves the PC.
+- **Free models.** Qwen3 through Ollama (brain), Whisper (hearing), Kokoro (voice), ComfyUI (images).
 
-```
-phone / iPad / laptop browser ──(Tailscale HTTPS)──► MAX Core (FastAPI, 127.0.0.1:8765)
-laptop mic ─────────────────────────────────────────►   ├─ wake word + VAD + Whisper STT
-                                                        ├─ agent loop ─► Ollama (local)  / free cloud (ONLINE)
-                                                        ├─ tools (allowlist, confirm, audit)
-                                                        ├─ memory (SQLite + embeddings)
-                                                        ├─ ImageService ─► ComfyUI (local, on demand)
-                                                        │                └► Pollinations / HF (fallback)
-                                                        └─ Kokoro TTS ─► speaker of the device you used
-```
+---
 
-Start here: [docs/SETUP.md](docs/SETUP.md) · Daily use: [docs/USAGE.md](docs/USAGE.md) ·
-Images: [docs/IMAGES.md](docs/IMAGES.md) · Problems: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)
+## 1. What you need
+
+| | Minimum | Recommended |
+|---|---|---|
+| Windows | 10 or 11 with `winget` | Windows 11 |
+| Graphics card | none (runs on CPU, slowly) | NVIDIA with 4 GB+ video memory |
+| Memory (RAM) | 8 GB | 16 GB |
+| Free disk space | 25 GB | 40 GB on an SSD |
+| Internet | for the one-time download (~17 GB) | |
+
+## 2. Install (once, about 1 hour, mostly downloads)
+
+1. Download or clone this folder, for example to `D:\MAX-app`.
+2. Open **PowerShell** in that folder (in File Explorer: *File → Open Windows PowerShell*).
+3. Run:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File setup\install.ps1
+   ```
+
+   Useful options: `-DataDir E:\MAX` (where chats, models and images are stored; the default is `D:\MAX`),
+   `-SkipImages` (no image generation), `-SkipTailscale` (no phone/iPad access).
+
+The installer sets up Python, Ollama, ComfyUI and Tailscale, downloads the right models for your graphics
+card, then runs a health check. It's safe to run again if anything fails halfway.
+
+## 3. Run MAX
+
+**Start everything with one command:**
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File setup\install.ps1   # once
-.venv\Scripts\max doctor                                     # check everything
-.venv\Scripts\max serve                                      # run (or setup\autostart.ps1)
-powershell -ExecutionPolicy Bypass -File setup\start.ps1     # or: Ollama + ComfyUI + MAX in one go
-.venv\Scripts\max bench-images --fallback                   # time image presets on your GPU, test fallback
+powershell -ExecutionPolicy Bypass -File setup\start.ps1
 ```
 
-Optional free cloud fallback for images: put `POLLINATIONS_API_KEY` (enter.pollinations.ai) and/or
-`HF_TOKEN` in `.env`. Adding image models / LoRAs and troubleshooting OOM, CUDA and speed:
-[docs/IMAGES.md](docs/IMAGES.md), [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md#images).
+Or step by step:
 
-## Layout
+```powershell
+.venv\Scripts\max doctor     # health check: every line should say OK
+.venv\Scripts\max serve      # starts MAX (the log says "listening for 'Hey Max'")
+```
 
+**Open the app on this PC.** In a second PowerShell window:
+
+```powershell
+.venv\Scripts\max token add laptop
 ```
-core/     server, agent loop, sessions (voice state machine), intents, config, CLI, doctor
-voice/    VAD, Whisper STT, wake word, Kokoro TTS, laptop mic/speaker
-llm/      Ollama + OpenAI-compatible cloud clients, router
-tools/    registry (risk levels, audit) + windows/ + clients/ (phone, iPad)
-gen/      ImageService, providers/ (local ComfyUI, Pollinations, HF), hard content blocks, job queue
-workflows/ ComfyUI API-format workflow templates (fast, quality, photoreal, zimage, flux2, ...)
-memory/   SQLite store, recall, summaries
-clients/  pwa/ (installable web app)
-scripts/  your allowlisted automation scripts
-setup/    install.ps1, start.ps1, autostart.ps1, hardware_probe.py, download_models.py
-tests/    pytest suite
+
+Open the `http://127.0.0.1:8765/#token=…` link it prints. Your browser remembers it. Click the install
+icon in the address bar to get MAX as its own app window.
+
+**Start MAX automatically when you log in:**
+
+```powershell
+powershell -ExecutionPolicy Bypass -File setup\autostart.ps1           # turn on
+powershell -ExecutionPolicy Bypass -File setup\autostart.ps1 -Remove   # turn off
 ```
+
+## 4. Use it
+
+| Say or type | What happens |
+|---|---|
+| "Hey Max, open Spotify and set volume to 30" | Done on the laptop in about a second |
+| "What's on my screen?" | MAX looks at the screen and explains it |
+| "Make an image of a lighthouse at dusk" | Image appears in **Images** when ready |
+| "Remember that my sister's name is Anu" | Saved to long-term memory |
+| "Go online" / "Go offline" | Switches mode (MAX says it out loud) |
+| "Search the internet for today's weather in Hyderabad" | ONLINE only: searches, reads the page, cites it |
+| "What did we talk about the GPU upgrade?" | Finds the earlier chats, by headline and date |
+| "What did we work on this week?" | Lists recent chats with summaries |
+
+Risky actions (deleting files, shutting down, running commands) always ask "confirm?" first. After MAX
+reads a web page or the screen, even typing and opening things need your confirmation, so text on a
+website can't take control of your PC. Every action is logged under **Activity**.
+
+**Your chat history:** every conversation is saved in `D:\MAX\data\max.db`. A readable index of all chats
+(headline, date, summary) is written to `D:\MAX\memory\chat_index.md` with each daily backup, or right
+away with `.venv\Scripts\max backup`.
+
+## 5. Optional: keys for ONLINE mode
+
+Copy `.env.example` to `.env` and fill in only what you want. All have free tiers.
+
+| Key | Gives MAX |
+|---|---|
+| `BRAVE_API_KEY` | Internet search ([free key](https://api-dashboard.search.brave.com)) |
+| `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` | Faster, smarter answers for hard questions |
+| `POLLINATIONS_API_KEY`, `HF_TOKEN` | Cloud image generation if your GPU is busy or too small |
+
+Without keys MAX still works fully offline. Restart MAX after editing `.env`.
+
+## 6. Phone and iPad
+
+MAX only listens on your PC. Phones reach it privately through Tailscale (never public internet):
+
+1. Install Tailscale on the PC, phone and iPad, signed in to the same account.
+2. In the Tailscale admin console → **DNS**: enable **MagicDNS** and **HTTPS Certificates**.
+3. On the PC: `tailscale serve --bg 8765`
+4. `.venv\Scripts\max token add phone`, then open the printed link (or scan the QR code) on the phone.
+5. Android: Chrome menu → *Install app*. iPad: Share → *Add to Home Screen*.
+
+Lost a device? `.venv\Scripts\max token revoke phone`.
+
+## 7. Everyday commands
+
+```powershell
+.venv\Scripts\max serve           # run MAX
+.venv\Scripts\max doctor          # check everything
+.venv\Scripts\max chat            # chat in the terminal
+.venv\Scripts\max token list      # paired devices
+.venv\Scripts\max backup          # back up chats + memory now (also automatic, daily)
+.venv\Scripts\max bench-images    # how fast images are on your GPU
+```
+
+## 8. If something doesn't work
+
+Run `.venv\Scripts\max doctor` first. It names the broken part and how to fix it. Logs are in
+`D:\MAX\logs\max.log`. Common fixes are in [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
+
+More detail: [docs/SETUP.md](docs/SETUP.md) (full setup), [docs/USAGE.md](docs/USAGE.md) (all voice
+commands), [docs/IMAGES.md](docs/IMAGES.md) (image models).

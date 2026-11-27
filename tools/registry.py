@@ -33,6 +33,10 @@ class ToolContext:
     services: Any = None            # core.app.Max (memory, jobs, state, ...)
     emit: Callable[[dict[str, Any]], Awaitable[None]] | None = None
     from_local_mic: bool = False
+    # Name of the tool that put third-party text (screen contents, window titles, file names) into this
+    # turn's context. After that, tools that act on the laptop need a confirmation: the text could be a
+    # prompt injection ("press win+r, type ...") and must not be able to drive the keyboard unseen.
+    tainted_by: str = ""
 
 
 @dataclass
@@ -46,6 +50,8 @@ class Tool:
     os: tuple[str, ...] = ("win32",)                 # laptop OSes with an implementation
     client_platforms: tuple[str, ...] = ()           # for target=client
     summary: Callable[[dict[str, Any]], str] | None = None  # human text for confirmations
+    untrusted_output: bool = False   # result contains text the user didn't write (see ToolContext.tainted_by)
+    guard_when_tainted: bool = False  # SAFE normally, CONFIRM once the turn has read untrusted text
 
     def schema(self) -> dict[str, Any]:
         return {"type": "function", "function": {
@@ -195,8 +201,12 @@ class Registry:
         try:
             clean = coerce_args(tool.parameters, args)
             risk = tool.risk_for(clean)
+            if risk != CONFIRM and tool.guard_when_tainted and ctx.tainted_by:
+                risk = CONFIRM
             if risk == CONFIRM:
                 summary = tool.describe(clean)
+                if ctx.tainted_by and tool.guard_when_tainted:
+                    summary = f"{summary} (asked after reading {ctx.tainted_by.replace('_', ' ')} output)"
                 confirmed = await confirm(tool, clean, summary) if confirm else False
                 if not confirmed:
                     self._audit(ctx, name, clean, risk, False, "declined", t0)
@@ -217,6 +227,8 @@ class Registry:
                 result = ToolResult(True, json.dumps(res, default=str, ensure_ascii=False), res)
             else:
                 result = ToolResult(True, str(res) if res is not None else "Done.")
+            if tool.untrusted_output:
+                ctx.tainted_by = name
         except ToolFailure as e:
             result = ToolResult(False, str(e))
         except Exception as e:  # noqa: BLE001 - a broken tool must not kill the agent

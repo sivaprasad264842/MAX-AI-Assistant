@@ -14,12 +14,14 @@ log = logging.getLogger("max.tools")
 
 
 def build_registry(cfg: "Config") -> Registry:
-    from tools import builtin
+    from tools import builtin, history, web
     from tools.clients import mobile
 
     reg = Registry(AuditLog(cfg.logs_dir / "audit.jsonl"))
     builtin.register(reg)
     mobile.register(reg)
+    web.register(reg)
+    history.register(reg)
     if sys.platform == "win32":
         from tools.windows import apps, desktop, files, power, system
 

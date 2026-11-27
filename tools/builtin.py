@@ -54,12 +54,12 @@ async def edit_image(instruction: str, ctx: ToolContext, image: str = "", streng
 def register(reg: Registry) -> None:
     reg.tool("remember", "Save a fact about the user to long-term memory.",
              params({"fact": {"type": "string", "description": "the fact, in third person, e.g. 'User's sister is Anu'"}},
-                    ["fact"]), os=ALL_OS)(remember)
+                    ["fact"]), os=ALL_OS, guard_when_tainted=True)(remember)
     reg.tool("forget", "Delete facts from long-term memory that match a description ('everything' clears all).",
              params({"what": {"type": "string"}}, ["what"]), os=ALL_OS)(forget)
     reg.tool("list_memories", "List everything saved in long-term memory about the user.", os=ALL_OS)(list_memories)
     reg.tool("set_mode", "Switch MAX between offline (all local) and online (may use free cloud models).",
-             params({"mode": {"type": "string", "enum": ["offline", "online"]}}, ["mode"]), os=ALL_OS)(set_mode)
+             params({"mode": {"type": "string", "enum": ["offline", "online"]}}, ["mode"]), os=ALL_OS, guard_when_tainted=True)(set_mode)
     reg.tool("generate_image", "Generate images from a text description (runs in the background).",
              params({"prompt": {"type": "string", "description": "detailed visual description in English"},
                      "preset": {"type": "string", "enum": ["fast", "quality", "photoreal"]},
