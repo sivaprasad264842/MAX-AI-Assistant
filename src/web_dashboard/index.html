@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MAX Assistant</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            /* SMOOTH LESS VIBRANT COLOR PALETTE */
+            --bg-color: #0b0f19;
+            --glass-card: rgba(20, 28, 45, 0.4);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --accent: #38bdf8;
+            --text-primary: #f8fafc;
+            --text-muted: #64748b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', -apple-system, blinkmacsystemfont, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+        }
+
+        /* COMPACT MINIMAL HEADER */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 20px;
+            background: var(--glass-card);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            backdrop-filter: blur(20px);
+            margin-bottom: 20px;
+        }
+
+        .brand-title {
+            font-size: 18px;
+            font-weight: 600;
+            letter-spacing: 2px;
+            color: var(--text-primary);
+        }
+
+        .status-tag {
+            font-size: 11px;
+            color: var(--accent);
+            font-weight: 500;
+            letter-spacing: 1px;
+        }
+
+        /* MAIN GRID */
+        .container {
+            display: grid;
+            grid-template-columns: 3fr 2fr;
+            gap: 20px;
+            flex: 1;
+        }
+
+        .card {
+            background: var(--glass-card);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            padding: 20px;
+            backdrop-filter: blur(20px);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .card-header {
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 1px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            margin-bottom: 14px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        /* CHAT FEED */
+        .chat-feed {
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-height: 460px;
+            padding-right: 6px;
+        }
+
+        .msg {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--glass-border);
+            border-radius: 8px;
+            padding: 12px 14px;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .msg-meta {
+            font-size: 10px;
+            font-weight: 600;
+            color: var(--accent);
+            margin-bottom: 4px;
+        }
+
+        /* INPUT BAR */
+        .input-bar {
+            display: flex;
+            gap: 10px;
+            margin-top: 14px;
+        }
+
+        input[type="text"] {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--glass-border);
+            border-radius: 8px;
+            padding: 10px 14px;
+            color: var(--text-primary);
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        input[type="text"]:focus {
+            border-color: var(--accent);
+        }
+
+        /* MINIMAL BUTTONS */
+        .btn-minimal {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid var(--glass-border);
+            color: var(--text-primary);
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-minimal:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            border: none;
+            color: #0b0f19;
+            padding: 8px 18px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        .btn-primary:hover {
+            opacity: 0.9;
+        }
+
+        .btn-minimal.active {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: rgba(56, 189, 248, 0.1);
+        }
+
+        /* STEP & DEVICE ROWS */
+        .step-row {
+            background: rgba(255, 255, 255, 0.02);
+            border-left: 2px solid var(--accent);
+            padding: 10px 12px;
+            margin-bottom: 8px;
+            border-radius: 4px;
+            font-size: 13px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .metrics-summary {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+
+        .metric-card {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--glass-border);
+            padding: 10px;
+            border-radius: 6px;
+            text-align: center;
+        }
+
+        .metric-title {
+            font-size: 10px;
+            color: var(--text-muted);
+        }
+
+        .metric-value {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--accent);
+            margin-top: 2px;
+        }
+
+        .device-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid var(--glass-border);
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- HEADER -->
+    <header>
+        <div class="brand-title">MAX ASSISTANT</div>
+        <div class="status-tag" id="statusTag">AUTO-EXECUTION ONLINE</div>
+    </header>
+
+    <!-- MAIN CONTAINER -->
+    <div class="container">
+
+        <!-- LEFT: CHAT & VOICE FEED -->
+        <div class="card">
+            <div class="card-header">
+                <span>CONVERSATION &amp; KNOWLEDGE FEED</span>
+                <span id="listeningTag" style="color: var(--accent);">READY</span>
+            </div>
+
+            <div class="chat-feed" id="chatFeed">
+                <div class="msg">
+                    <div class="msg-meta">MAX ASSISTANT</div>
+                    Hello Siva. I am ready. All commands execute automatically without asking for confirmation. Ask any question or command an app launch.
+                </div>
+            </div>
+
+            <div class="input-bar">
+                <button class="btn-minimal" id="micBtn" onclick="toggleContinuousMic()">START VOICE</button>
+                <input type="text" id="userInput" placeholder="Ask anything or command app launch..." onkeydown="if(event.key==='Enter') triggerSend()">
+                <button class="btn-primary" onclick="triggerSend()">SEND</button>
+            </div>
+        </div>
+
+        <!-- RIGHT: EXECUTION PLAN & METRICS -->
+        <div style="display: flex; flex-direction: column; gap: 20px;">
+
+            <!-- EXECUTION PLAN PREVIEW -->
+            <div class="card">
+                <div class="card-header">AUTOMATED EXECUTION PIPELINE</div>
+
+                <div id="planContainer">
+                    <div class="step-row">
+                        <span>1. Launch Native App: WhatsApp</span>
+                        <span style="color: var(--accent);">AUTO-EXECUTED</span>
+                    </div>
+                    <div class="step-row">
+                        <span>2. System Context Sync</span>
+                        <span style="color: var(--accent);">AUTO-EXECUTED</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- HARDWARE METRICS -->
+            <div class="card">
+                <div class="card-header">SYSTEM TELEMETRY</div>
+                <div class="metrics-summary">
+                    <div class="metric-card">
+                        <div class="metric-title">CPU</div>
+                        <div class="metric-value">14.5%</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-title">GPU</div>
+                        <div class="metric-value">38.2%</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-title">RAM</div>
+                        <div class="metric-value">8.4 GB</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CONNECTED DEVICES -->
+            <div class="card">
+                <div class="card-header">CONNECTED DEVICES</div>
+                <div class="device-item">
+                    <span>MAX Workstation (Windows 11)</span>
+                    <span style="color: var(--accent);">100% ONLINE</span>
+                </div>
+                <div class="device-item">
+                    <span>Siva's Galaxy S24 Ultra (Android)</span>
+                    <span style="color: var(--accent);">88% ONLINE</span>
+                </div>
+                <div class="device-item">
+                    <span>Siva's iPad Pro (iPadOS)</span>
+                    <span style="color: var(--accent);">94% ONLINE</span>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <script>
+        // -------------------------------------------------------------
+        // 1. NATIVE INSTALLED WINDOWS LAPTOP APP LAUNCHING PROTOCOLS
+        // -------------------------------------------------------------
+        function executeNativeLaptopApp(promptText) {
+            const raw = promptText.trim();
+            const lower = raw.toLowerCase();
+
+            if (lower.startsWith("open ") || lower.startsWith("launch ") || lower.includes("open ") || lower.includes("launch ")) {
+                let target = lower.replace("open ", "").replace("launch ", "").replace("the ", "").trim();
+
+                const nativeApps = {
+                    "whatsapp": { uri: "whatsapp:", name: "WhatsApp" },
+                    "whats app": { uri: "whatsapp:", name: "WhatsApp" },
+                    "teams": { uri: "ms-teams:", name: "Teams" },
+                    "ms teams": { uri: "ms-teams:", name: "Teams" },
+                    "microsoft teams": { uri: "ms-teams:", name: "Teams" },
+                    "spotify": { uri: "spotify:", name: "Spotify" },
+                    "calculator": { uri: "ms-calculator:", name: "Calculator" },
+                    "settings": { uri: "ms-settings:", name: "Settings" },
+                    "instagram": { uri: "https://www.instagram.com", name: "Instagram" },
+                    "youtube": { uri: "https://www.youtube.com", name: "YouTube" },
+                    "gmail": { uri: "https://mail.google.com", name: "Gmail" },
+                    "chatgpt": { uri: "https://chatgpt.com", name: "ChatGPT" },
+                    "github": { uri: "https://github.com", name: "GitHub" },
+                    "vscode": { uri: "https://vscode.dev", name: "VS Code" }
+                };
+
+                if (nativeApps[target]) {
+                    window.location.href = nativeApps[target].uri;
+                    return `Opening ${nativeApps[target].name}.`;
+                } else if (target.length > 0) {
+                    window.location.href = `${target}:`;
+                    return `Opening ${target.charAt(0).toUpperCase() + target.slice(1)}.`;
+                }
+            }
+            return null;
+        }
+
+        // -------------------------------------------------------------
+        // 2. CLEAN ACTIVE VOICE SPEECH SYNTHESIS (NO ROBO FLUFF)
+        // -------------------------------------------------------------
+        function speakCleanVoice(text) {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.rate = 1.05;
+                utterance.pitch = 1.0;
+                
+                const voices = window.speechSynthesis.getVoices();
+                const activeVoice = voices.find(v => 
+                    v.name.includes("Google US English") || 
+                    v.name.includes("Natural") || 
+                    v.name.includes("Microsoft Mark") || 
+                    v.name.includes("Microsoft David") ||
+                    v.lang.startsWith("en")
+                );
+                if (activeVoice) utterance.voice = activeVoice;
+
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.onvoiceschanged = () => { window.speechSynthesis.getVoices(); };
+        }
+
+        // -------------------------------------------------------------
+        // 3. CONTINUOUS SPEECH RECOGNITION (MIC STAYS OPEN)
+        // -------------------------------------------------------------
+        let recognition = null;
+        let isContinuousListening = false;
+
+        function initContinuousSpeech() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) return;
+
+            recognition = new SpeechRecognition();
+            recognition.continuous = true;
+            recognition.interimResults = false;
+            recognition.lang = 'en-US';
+
+            recognition.onresult = function(event) {
+                const lastResultIndex = event.results.length - 1;
+                const transcript = event.results[lastResultIndex][0].transcript.trim();
+
+                if (transcript.length > 0) {
+                    document.getElementById("userInput").value = transcript;
+                    processUserMessage(transcript);
+                }
+            };
+
+            recognition.onerror = function(event) {
+                if (isContinuousListening && event.error !== 'aborted') {
+                    setTimeout(() => { try { recognition.start(); } catch(e){} }, 500);
+                }
+            };
+
+            recognition.onend = function() {
+                if (isContinuousListening) {
+                    try { recognition.start(); } catch(e){}
+                } else {
+                    document.getElementById("micBtn").classList.remove("active");
+                    document.getElementById("micBtn").innerText = "START VOICE";
+                    document.getElementById("listeningTag").innerText = "READY";
+                }
+            };
+        }
+
+        function toggleContinuousMic() {
+            if (!recognition) initContinuousSpeech();
+            if (!recognition) return;
+
+            const micBtn = document.getElementById("micBtn");
+            const indicator = document.getElementById("listeningTag");
+
+            if (isContinuousListening) {
+                isContinuousListening = false;
+                recognition.stop();
+                micBtn.classList.remove("active");
+                micBtn.innerText = "START VOICE";
+                indicator.innerText = "READY";
+            } else {
+                isContinuousListening = true;
+                try { recognition.start(); } catch(e){}
+                micBtn.classList.add("active");
+                micBtn.innerText = "LISTENING";
+                indicator.innerText = "ACTIVE";
+            }
+        }
+
+        // -------------------------------------------------------------
+        // 4. DIRECT KNOWLEDGE FETCHING (CHATGPT / CLAUDE STYLE)
+        // -------------------------------------------------------------
+        async function fetchDirectKnowledge(topic) {
+            const clean = topic.toLowerCase().replace("who is", "").replace("what is", "").replace("tell me about", "").replace("explain", "").strip ? topic.toLowerCase().replace("who is", "").replace("what is", "").replace("tell me about", "").replace("explain", "").trim() : topic.trim();
+
+            if (!clean || clean.length < 2 || ["a", "an", "the", "it", "this", "that"].includes(clean)) {
+                return "Could you please specify your question? What topic would you like to know about?";
+            }
+
+            try {
+                const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(clean)}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.extract && data.type !== 'disambiguation') {
+                        const sentences = data.extract.split(". ");
+                        return sentences.slice(0, 2).join(". ") + ".";
+                    }
+                }
+            } catch(e) {}
+            return `Could you provide a bit more detail about '${topic}'? I am ready to answer.`;
+        }
+
+        // -------------------------------------------------------------
+        // 5. MESSAGE PROCESSING & INSTANT AUTO-EXECUTION
+        // -------------------------------------------------------------
+        function triggerSend() {
+            const input = document.getElementById("userInput");
+            const text = input.value.trim();
+            if (!text) return;
+            input.value = "";
+            processUserMessage(text);
+        }
+
+        async function processUserMessage(text) {
+            const chatFeed = document.getElementById("chatFeed");
+            
+            // Render user message
+            const userMsg = document.createElement("div");
+            userMsg.className = "msg";
+            userMsg.innerHTML = `<div class="msg-meta">YOU</div>${text}`;
+            chatFeed.appendChild(userMsg);
+            chatFeed.scrollTop = chatFeed.scrollHeight;
+
+            // Check Native Laptop App Launching
+            const nativeAppReply = executeNativeLaptopApp(text);
+
+            let responseText = "";
+
+            if (nativeAppReply) {
+                responseText = nativeAppReply;
+            } else {
+                try {
+                    const res = await fetch("http://localhost:8000/api/v1/ai/generate", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ prompt: text })
+                    });
+                    const data = await res.json();
+                    responseText = data.response;
+                } catch (err) {
+                    responseText = await fetchDirectKnowledge(text);
+                }
+            }
+
+            // Render MAX Assistant response
+            const maxMsg = document.createElement("div");
+            maxMsg.className = "msg";
+            maxMsg.innerHTML = `<div class="msg-meta">MAX ASSISTANT</div>${responseText}`;
+            chatFeed.appendChild(maxMsg);
+            chatFeed.scrollTop = chatFeed.scrollHeight;
+
+            // Speak clean active response out loud!
+            speakCleanVoice(responseText);
+
+            // Fetch auto-executed plan
+            fetch("http://localhost:8080/api/v1/orchestrator/plan", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ command: text })
+            }).then(r => r.json()).then(plan => renderPlan(plan)).catch(()=>{});
+        }
+
+        function renderPlan(plan) {
+            const container = document.getElementById("planContainer");
+            if (!plan || !plan.steps) return;
+            container.innerHTML = "";
+            plan.steps.forEach(step => {
+                const div = document.createElement("div");
+                div.className = "step-row";
+                div.innerHTML = `
+                    <span>${step.stepNumber}. [${step.targetSystem}] ${step.actionName}</span>
+                    <span style="color:var(--accent); font-size: 11px;">AUTO-EXECUTED</span>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        window.onload = function() {
+            initContinuousSpeech();
+        };
+    </script>
+</body>
+</html>

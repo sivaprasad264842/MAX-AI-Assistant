@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "max-ai-engine"
+version = "1.0.0"
+description = "MAX Local AI Engine - Quantized LLM, Model Routing, Vision, Vector Embeddings"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.110.0",
+    "uvicorn>=0.28.0",
+    "grpcio>=1.62.0",
+    "grpcio-tools>=1.62.0",
+    "protobuf>=4.25.0",
+    "llama-cpp-python>=0.2.75",
+    "onnxruntime>=1.17.0",
+    "torch>=2.2.0",
+    "transformers>=4.40.0",
+    "pillow>=10.2.0",
+    "pytesseract>=0.3.10",
+    "numpy>=1.26.0",
+    "pydantic>=2.6.0"
+]

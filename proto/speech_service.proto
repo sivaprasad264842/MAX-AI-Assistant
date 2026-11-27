@@ -1,0 +1,42 @@
+syntax = "proto3";
+
+package max.speech;
+
+option java_package = "com.max.proto.speech";
+option java_multiple_files = true;
+option csharp_namespace = "MAX.Core.Proto.Speech";
+
+service SpeechService {
+  rpc ListenStream (stream AudioChunk) returns (stream STTResult);
+  rpc SynthesizeSpeech (TTSRequest) returns (stream AudioChunk);
+  rpc DetectWakeWord (stream AudioChunk) returns (stream WakeWordResult);
+}
+
+message AudioChunk {
+  bytes audio_data = 1;
+  int32 sample_rate = 2; // e.g. 16000
+  int32 channels = 3;    // e.g. 1
+  string encoding = 4;   // "pcm_s16le"
+}
+
+message STTResult {
+  string text = 1;
+  bool is_final = 2;
+  string detected_language = 3; // "en", "te", "hi"
+  float confidence = 4;
+  float duration_ms = 5;
+}
+
+message TTSRequest {
+  string text = 1;
+  string voice_profile = 2; // "max_male_natural"
+  float speaking_rate = 3;   // 1.0
+  float pitch = 4;           // 0.0
+  string emotion = 5;         // "calm", "focused", "enthusiastic"
+}
+
+message WakeWordResult {
+  bool detected = 1;
+  string wake_word = 2; // "Hey MAX"
+  float confidence = 3;
+}

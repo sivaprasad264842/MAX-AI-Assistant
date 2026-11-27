@@ -1,0 +1,60 @@
+syntax = "proto3";
+
+package max.automation;
+
+import "common.proto";
+
+option java_package = "com.max.proto.automation";
+option java_multiple_files = true;
+option csharp_namespace = "MAX.Core.Proto.Automation";
+
+service AutomationService {
+  rpc GeneratePlan (AutomationPlanRequest) returns (ExecutionPlan);
+  rpc ExecutePlan (ExecutePlanRequest) returns (stream PlanExecutionProgress);
+  rpc CancelExecution (CancelExecutionRequest) returns (CancelExecutionResponse);
+}
+
+message AutomationPlanRequest {
+  string raw_voice_command = 1;
+  max.common.UserContext user_context = 2;
+}
+
+message TaskStep {
+  int32 step_number = 1;
+  string target_system = 2; // "Windows", "Android", "Browser", "Git"
+  string action_name = 3;   // "LaunchApp", "SendMessage", "RunPowerShell", "ClickButton"
+  string parameters_json = 4;
+  bool requires_user_confirmation = 5;
+  max.common.ExecutionStatus status = 6;
+  string error_message = 7;
+}
+
+message ExecutionPlan {
+  string plan_id = 1;
+  string voice_command = 2;
+  repeated TaskStep steps = 3;
+  bool overall_requires_confirmation = 4;
+}
+
+message ExecutePlanRequest {
+  string plan_id = 1;
+  bool user_confirmed = 2;
+}
+
+message PlanExecutionProgress {
+  string plan_id = 1;
+  int32 current_step_number = 2;
+  int32 total_steps = 3;
+  max.common.ExecutionStatus step_status = 4;
+  string step_description = 5;
+  string step_result_output = 6;
+  float progress_percentage = 7;
+}
+
+message CancelExecutionRequest {
+  string plan_id = 1;
+}
+
+message CancelExecutionResponse {
+  bool success = 1;
+}

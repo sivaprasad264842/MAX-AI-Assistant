@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">MAX Companion</string>
+    <string name="accessibility_service_description">MAX AI Assistant Accessibility Automation Service. Enables voice-guided app launching, navigation, and message sending.</string>
+</resources>

@@ -1,0 +1,70 @@
+syntax = "proto3";
+
+package max.sync;
+
+import "common.proto";
+
+option java_package = "com.max.proto.sync";
+option java_multiple_files = true;
+option csharp_namespace = "MAX.Core.Proto.Sync";
+
+service SyncService {
+  rpc PairDevice (PairingRequest) returns (PairingResponse);
+  rpc Heartbeat (HeartbeatRequest) returns (HeartbeatResponse);
+  rpc TransferFile (stream FileChunk) returns (FileTransferStatus);
+  rpc SyncClipboard (ClipboardPayload) returns (ClipboardSyncResponse);
+}
+
+message PairingRequest {
+  string device_name = 1;
+  max.common.DeviceType device_type = 2;
+  string qr_auth_token = 3;
+  string public_key_pem = 4;
+}
+
+message PairingResponse {
+  bool success = 1;
+  string assigned_device_id = 2;
+  string shared_secret = 3;
+  string message = 4;
+}
+
+message HeartbeatRequest {
+  string device_id = 1;
+  int32 battery_percentage = 2;
+  string focused_app = 3;
+}
+
+message HeartbeatResponse {
+  bool ack = 1;
+  int64 server_timestamp = 2;
+  repeated string pending_notification_ids = 3;
+}
+
+message FileChunk {
+  string transfer_id = 1;
+  string file_name = 2;
+  int64 file_size_bytes = 3;
+  int64 chunk_offset = 4;
+  bytes chunk_bytes = 5;
+  string target_device_id = 6;
+  bool is_last_chunk = 7;
+}
+
+message FileTransferStatus {
+  string transfer_id = 1;
+  int64 bytes_received = 2;
+  bool completed = 3;
+  string error_message = 4;
+}
+
+message ClipboardPayload {
+  string source_device_id = 1;
+  string text_content = 2;
+  bytes image_data = 3;
+  int64 timestamp = 4;
+}
+
+message ClipboardSyncResponse {
+  bool synced = 1;
+}

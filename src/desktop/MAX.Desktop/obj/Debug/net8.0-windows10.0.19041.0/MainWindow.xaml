@@ -1,0 +1,215 @@
+﻿<Window
+    x:Class="MAX.Desktop.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    Title="MAX - AI Assistant Operating System">
+
+    <Grid Background="{StaticResource JarvisDarkBackground}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- TOP HEADER: WAVEFORM & SYSTEM STATUS -->
+        <Border Grid.Row="0" Background="#111722" BorderBrush="{StaticResource JarvisBorderBrush}" BorderThickness="0,0,0,1" Padding="20,14">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Title & Status Badge -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
+                    <TextBlock Text="M A X" FontSize="24" FontWeight="Bold" Foreground="{StaticResource JarvisCyanGlow}" />
+                    <Border Background="#1E293B" CornerRadius="12" Padding="10,4">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Ellipse Width="8" Height="8" Fill="{StaticResource JarvisCyanGlow}" />
+                            <TextBlock Text="HEY MAX ONLINE" FontSize="11" FontWeight="SemiBold" Foreground="#94A3B8" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Waveform Visualizer Simulation -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="4" VerticalAlignment="Center">
+                    <Rectangle Width="4" Height="16" Fill="{StaticResource JarvisCyanGlow}" RadiusX="2" RadiusY="2" />
+                    <Rectangle Width="4" Height="28" Fill="{StaticResource JarvisCyanGlow}" RadiusX="2" RadiusY="2" />
+                    <Rectangle Width="4" Height="40" Fill="{StaticResource JarvisElectricBlue}" RadiusX="2" RadiusY="2" />
+                    <Rectangle Width="4" Height="22" Fill="{StaticResource JarvisCyanGlow}" RadiusX="2" RadiusY="2" />
+                    <Rectangle Width="4" Height="34" Fill="{StaticResource JarvisCyanGlow}" RadiusX="2" RadiusY="2" />
+                    <Rectangle Width="4" Height="18" Fill="{StaticResource JarvisCyanGlow}" RadiusX="2" RadiusY="2" />
+                </StackPanel>
+
+                <!-- Active Model & Latency -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="20" VerticalAlignment="Center">
+                    <StackPanel>
+                        <TextBlock Text="ACTIVE MODEL" FontSize="10" Foreground="#64748B" FontWeight="Bold" />
+                        <TextBlock Text="{Binding ActiveModelName}" FontSize="12" Foreground="#F8FAFC" FontWeight="SemiBold" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="LATENCY" FontSize="10" Foreground="#64748B" FontWeight="Bold" />
+                        <TextBlock Text="142 ms" FontSize="12" Foreground="{StaticResource JarvisCyanGlow}" FontWeight="Bold" />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- MAIN DASHBOARD CONTENT -->
+        <Grid Grid.Row="1" Margin="20">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="3*" />
+                <ColumnDefinition Width="2*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- LEFT: CONVERSATIONAL & STREAMING FEED -->
+            <Grid Grid.Column="0" Margin="0,0,10,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- Conversation History -->
+                <Border Grid.Row="0" Style="{StaticResource GlassCardStyle}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Grid.Row="0" Text="LIVE CONVERSATION &amp; REASONING THOUGHTS" FontSize="12" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,12" />
+
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding Messages}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Margin="0,4,0,8" Padding="12" CornerRadius="8" Background="#1E293B">
+                                            <StackPanel Spacing="4">
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <TextBlock Text="{Binding Sender}" FontWeight="Bold" Foreground="{StaticResource JarvisCyanGlow}" FontSize="11" />
+                                                    <TextBlock Text="{Binding Timestamp}" Foreground="#64748B" FontSize="10" />
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Foreground="#F8FAFC" FontSize="13" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
+
+                <!-- Voice/Text Input Bar -->
+                <Grid Grid.Row="1" Margin="0,12,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:ConnectionId='4' x:Name="PromptInput" Grid.Column="0" PlaceholderText="Say 'Hey MAX...' or type command here..." Background="#151C28" Foreground="#F8FAFC" BorderBrush="{StaticResource JarvisBorderBrush}" CornerRadius="8" Padding="12"                               />
+                    <Button x:ConnectionId='5' Grid.Column="1" Content="Send Command"                          Background="{StaticResource JarvisElectricBlue}" Foreground="White" FontWeight="Bold" Margin="8,0,0,0" CornerRadius="8" Padding="16,10" />
+                </Grid>
+            </Grid>
+
+            <!-- RIGHT: COMMAND PREVIEW & TELEMETRY MATRIX -->
+            <Grid Grid.Column="1" Margin="10,0,0,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Command Execution Plan Preview -->
+                <Border Grid.Row="0" Style="{StaticResource GlassCardStyle}" Margin="0,0,0,12">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="COMMAND EXECUTION PLAN PREVIEW" FontSize="12" FontWeight="Bold" Foreground="{StaticResource JarvisGoldAccent}" />
+                        <TextBlock Text="Recognized: 'Open Instagram and send Hi to Siva'" FontSize="12" Foreground="#CBD5E1" />
+
+                        <ItemsControl ItemsSource="{Binding ExecutionSteps}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Margin="0,2" Padding="8" Background="#1E293B" CornerRadius="6">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{Binding StepNumber}" FontWeight="Bold" Foreground="{StaticResource JarvisCyanGlow}" Margin="0,0,8,0" />
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock Text="{Binding ActionName}" FontSize="11" Foreground="#F8FAFC" FontWeight="SemiBold" />
+                                                <TextBlock Text="{Binding TargetSystem}" FontSize="10" Foreground="#64748B" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="2" Text="{Binding Status}" FontSize="10" Foreground="{StaticResource JarvisGoldAccent}" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Button Content="Confirm Execution" HorizontalAlignment="Right" Background="#059669" Foreground="White" FontWeight="Bold" CornerRadius="6" Padding="12,6" FontSize="11" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Telemetry Dashboard -->
+                <Border Grid.Row="1" Style="{StaticResource GlassCardStyle}" Margin="0,0,0,12">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="HARDWARE TELEMETRY" FontSize="12" FontWeight="Bold" Foreground="#64748B" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="CPU" FontSize="10" Foreground="#94A3B8" />
+                                <TextBlock Text="14.5 %" FontSize="16" FontWeight="Bold" Foreground="{StaticResource JarvisCyanGlow}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="GPU (CUDA)" FontSize="10" Foreground="#94A3B8" />
+                                <TextBlock Text="38.2 %" FontSize="16" FontWeight="Bold" Foreground="{StaticResource JarvisCyanGlow}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="RAM" FontSize="10" Foreground="#94A3B8" />
+                                <TextBlock Text="8.4 / 32 GB" FontSize="16" FontWeight="Bold" Foreground="#F8FAFC" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Connected Devices Matrix -->
+                <Border Grid.Row="2" Style="{StaticResource GlassCardStyle}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Text="CONNECTED DEVICE MATRIX" FontSize="12" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,8" />
+                        <ListView Grid.Row="1" ItemsSource="{Binding ConnectedDevices}">
+                            <ListView.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Padding="4,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="{Binding DeviceName}" FontSize="12" FontWeight="SemiBold" Foreground="#F8FAFC" />
+                                            <TextBlock Text="{Binding IpAddress}" FontSize="10" Foreground="#64748B" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding BatteryText}" FontSize="11" Foreground="#94A3B8" />
+                                            <Ellipse Width="8" Height="8" Fill="#10B981" />
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>
+
