@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1280 320" width="1280" height="320" role="img" aria-label="MAX: A private, voice-first AI assistant that runs on your own PC" font-family="'Segoe UI', Inter, -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif">
+<title>MAX: A private, voice-first AI assistant that runs on your own PC</title>
+<style>
+  
+  .tb{transform-box:fill-box;transform-origin:center}
+  .eq{animation:eq .9s ease-in-out infinite alternate}@keyframes eq{0%{transform:scaleY(.55)}100%{transform:scaleY(1.12)}}
+  .pop{animation:pop .9s cubic-bezier(.2,.9,.25,1.2) both;transform-box:fill-box;transform-origin:center}
+  .float{animation:float 6s ease-in-out 1s infinite}
+  .up{animation:up .8s cubic-bezier(.2,.8,.2,1) both}
+  .grow{animation:grow .9s cubic-bezier(.2,.8,.2,1) .55s both;transform-box:fill-box;transform-origin:left center}
+  .sheen{animation:sheen 7s ease-in-out 1.4s infinite}
+  .drift{animation:drift 12s ease-in-out infinite alternate}
+  .drift2{animation:drift 15s ease-in-out infinite alternate-reverse}
+  @keyframes pop{from{opacity:0;transform:scale(.55) rotate(-8deg)}to{opacity:1;transform:none}}
+  @keyframes float{50%{transform:translateY(-7px)}}
+  @keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  @keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+  @keyframes sheen{0%{transform:skewX(-18deg) translateX(0)}45%,100%{transform:skewX(-18deg) translateX(2000px)}}
+  @keyframes drift{to{transform:translate(-60px,25px)}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important}}
+</style>
+<defs>
+    <linearGradient id="bg-max" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#161e27"/><stop offset="1" stop-color="#4b5e70"/></linearGradient>
+    <linearGradient id="ac-max" x1="0" x2="1"><stop offset="0" stop-color="#9fb3c8"/><stop offset="1" stop-color="#f2f4f6"/></linearGradient>
+    <linearGradient id="sh-max" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".09"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <pattern id="dots-max" width="26" height="26" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="#fff" fill-opacity=".09"/></pattern>
+    <filter id="blur-max" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="55"/></filter>
+    <filter id="shadow-max" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity=".35"/></filter>
+    <clipPath id="card-max"><rect width="1280" height="320" rx="28"/></clipPath><linearGradient id="t-max" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b7085"/><stop offset="1" stop-color="#33424f"/></linearGradient></defs>
+
+    <g clip-path="url(#card-max)">
+      <rect width="1280" height="320" fill="url(#bg-max)"/>
+      <rect width="1280" height="320" fill="url(#dots-max)"/>
+      <g filter="url(#blur-max)">
+        <circle class="drift" cx="1110" cy="48" r="176" fill="#9fb3c8" fill-opacity=".38"/>
+        <circle class="drift2" cx="860" cy="336" r="144" fill="#f2f4f6" fill-opacity=".2"/>
+      </g>
+      <rect class="sheen" x="-420" y="-40" width="260" height="400" fill="url(#sh-max)" transform="skewX(-18)"/>
+    </g>
+    <rect x=".75" y=".75" width="1278.5" height="318.5" rx="27.5" fill="none" stroke="#fff" stroke-opacity="0.12" stroke-width="1.5"/>
+<g transform="translate(76 70)"><g class="pop"><g class="float" filter="url(#shadow-max)"><g transform="scale(1.8)"><rect width="100" height="100" rx="24" fill="url(#t-max)"/><rect x=".75" y=".75" width="98.5" height="98.5" rx="23.5" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="1.5"/><rect class="eq tb" style="animation-delay:0.3s" x="25.6" y="41.8" width="6.6" height="16.4" rx="3.3" fill="#f2f4f6"/><rect class="eq tb" style="animation-delay:0.15s" x="36.5" y="32.4" width="6.6" height="35.2" rx="3.3" fill="#f2f4f6"/><rect class="eq tb" style="animation-delay:0s" x="47.5" y="23.45" width="6.6" height="53.1" rx="3.3" fill="#f2f4f6"/><rect class="eq tb" style="animation-delay:0.45s" x="58.4" y="32.4" width="6.6" height="35.2" rx="3.3" fill="#f2f4f6"/><rect class="eq tb" style="animation-delay:0.6s" x="69.3" y="41.8" width="6.6" height="16.4" rx="3.3" fill="#f2f4f6"/></g></g></g></g>
+<text class="up" style="animation-delay:.25s" x="306" y="150" font-size="68" font-weight="800" fill="#fff" letter-spacing="-1">MAX</text>
+<rect class="grow" x="309" y="168" width="110" height="6" rx="3" fill="url(#ac-max)"/>
+<text class="up" style="animation-delay:.6s" x="308" y="215" font-size="25" fill="#fff" fill-opacity=".8">A private, voice-first AI assistant that runs on your own PC</text>
+<g class="up" style="animation-delay:0.95s">
+      <rect x="308" y="240" width="79" height="34" rx="17" fill="#fff" fill-opacity=".08" stroke="#fff" stroke-opacity=".2"/>
+      <circle cx="322.25" cy="257" r="3.3" fill="#9fb3c8"/>
+      <text x="329.75" y="262.4" font-size="15" font-weight="600" fill="#fff" fill-opacity=".9">Python</text></g><g class="up" style="animation-delay:1.07s">
+      <rect x="399" y="240" width="87" height="34" rx="17" fill="#fff" fill-opacity=".08" stroke="#fff" stroke-opacity=".2"/>
+      <circle cx="413.25" cy="257" r="3.3" fill="#f2f4f6"/>
+      <text x="420.75" y="262.4" font-size="15" font-weight="600" fill="#fff" fill-opacity=".9">FastAPI</text></g><g class="up" style="animation-delay:1.19s">
+      <rect x="498" y="240" width="79" height="34" rx="17" fill="#fff" fill-opacity=".08" stroke="#fff" stroke-opacity=".2"/>
+      <circle cx="512.25" cy="257" r="3.3" fill="#9fb3c8"/>
+      <text x="519.75" y="262.4" font-size="15" font-weight="600" fill="#fff" fill-opacity=".9">Ollama</text></g><g class="up" style="animation-delay:1.31s">
+      <rect x="589" y="240" width="87" height="34" rx="17" fill="#fff" fill-opacity=".08" stroke="#fff" stroke-opacity=".2"/>
+      <circle cx="603.25" cy="257" r="3.3" fill="#f2f4f6"/>
+      <text x="610.75" y="262.4" font-size="15" font-weight="600" fill="#fff" fill-opacity=".9">Whisper</text></g><g class="up" style="animation-delay:1.43s">
+      <rect x="688" y="240" width="87" height="34" rx="17" fill="#fff" fill-opacity=".08" stroke="#fff" stroke-opacity=".2"/>
+      <circle cx="702.25" cy="257" r="3.3" fill="#9fb3c8"/>
+      <text x="709.75" y="262.4" font-size="15" font-weight="600" fill="#fff" fill-opacity=".9">ComfyUI</text></g>
+</svg>

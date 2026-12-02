@@ -1,4 +1,21 @@
-# MAX: your private AI assistant for Windows
+<div align="center">
+
+<img src=".github/assets/banner.svg" alt="MAX: a private, voice-first AI assistant that runs on your own PC" width="100%">
+
+<br>
+
+[![CI](https://img.shields.io/github/actions/workflow/status/Software-Cookie/MAX-AI-Assistant/ci.yml?branch=main&style=for-the-badge&label=CI&logo=githubactions&logoColor=white)](https://github.com/Software-Cookie/MAX-AI-Assistant/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-33424f?style=for-the-badge&logo=python&logoColor=FFD43B)
+![FastAPI](https://img.shields.io/badge/FastAPI-33424f?style=for-the-badge&logo=fastapi&logoColor=009688)
+![Ollama](https://img.shields.io/badge/Ollama-33424f?style=for-the-badge&logo=ollama&logoColor=white)
+![Windows](https://img.shields.io/badge/Windows-33424f?style=for-the-badge&logo=windows11&logoColor=0078D4)
+![Tailscale](https://img.shields.io/badge/Tailscale-33424f?style=for-the-badge&logo=tailscale&logoColor=white)
+
+**[Requirements](#1-what-you-need) · [Install](#2-install-once-about-1-hour-mostly-downloads) · [Run](#3-run-max) · [Use it](#4-use-it) · [Phone and iPad](#6-phone-and-ipad) · [Help](#8-if-something-doesnt-work)**
+
+</div>
+
+<br>
 
 MAX runs on your own Windows PC. You talk to it ("Hey Max…") or type to it, and it answers, controls your
 laptop, makes images and remembers past conversations. Your phone and iPad can use it too, privately, over
@@ -22,7 +39,12 @@ Tailscale.
 
 ## 2. Install (once, about 1 hour, mostly downloads)
 
-1. Download or clone this folder, for example to `D:\MAX-app`.
+1. Download or clone this repository, for example to `D:\MAX-app`:
+
+   ```powershell
+   git clone https://github.com/Software-Cookie/MAX-AI-Assistant.git D:\MAX-app
+   ```
+
 2. Open **PowerShell** in that folder (in File Explorer: *File → Open Windows PowerShell*).
 3. Run:
 
@@ -130,3 +152,10 @@ Run `.venv\Scripts\max doctor` first. It names the broken part and how to fix it
 
 More detail: [docs/SETUP.md](docs/SETUP.md) (full setup), [docs/USAGE.md](docs/USAGE.md) (all voice
 commands), [docs/IMAGES.md](docs/IMAGES.md) (image models).
+
+
+<div align="center">
+<br>
+<img src=".github/assets/footer.svg" width="100%" alt="">
+<sub>Built by <a href="https://github.com/Software-Cookie">Sivaprasad Pearlapaati</a> · <a href="https://sivaprasad.live">sivaprasad.live</a></sub>
+</div>

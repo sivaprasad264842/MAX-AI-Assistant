@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 40" width="1280" height="40" role="presentation">
+<style>.dot{animation:run 5s cubic-bezier(.45,0,.55,1) infinite}@keyframes run{from{transform:translateX(0)}to{transform:translateX(1000px)}}@media (prefers-reduced-motion: reduce){*{animation:none!important}}</style>
+<defs><linearGradient id="f-max" x1="0" x2="1"><stop offset="0" stop-color="#9fb3c8" stop-opacity="0"/><stop offset=".3" stop-color="#9fb3c8"/><stop offset=".7" stop-color="#f2f4f6"/><stop offset="1" stop-color="#f2f4f6" stop-opacity="0"/></linearGradient>
+<radialGradient id="g-max"><stop offset="0" stop-color="#f2f4f6"/><stop offset="1" stop-color="#f2f4f6" stop-opacity="0"/></radialGradient></defs>
+<rect x="0" y="19" width="1280" height="2" rx="1" fill="url(#f-max)"/>
+<g class="dot"><ellipse cx="140" cy="20" rx="60" ry="8" fill="url(#g-max)" opacity=".8"/><circle cx="140" cy="20" r="3.5" fill="#fff"/></g>
+</svg>
